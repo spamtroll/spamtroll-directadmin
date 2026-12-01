@@ -157,7 +157,7 @@ echo "== fail-open on every error path =="
 # Exit 0 would accept it too, but would stamp it "clean" — a claim the
 # scanner never made.
 
-api_reply '{"success":false,"error":{"code":"QUOTA_EXCEEDED","message":"Daily scan limit reached.","usage":{"current":200,"limit":200,"plan":"free"}}}' 402
+api_reply '{"success":false,"error":{"code":"QUOTA_EXCEEDED","message":"Scan limit reached.","usage":{"current":200,"limit":200,"plan":"free"}}}' 402
 run_check
 expect_rc 2 "HTTP 402 quota exhausted fails open, unmarked"
 if [[ -s "$LOG_DIR/quota_skipped.log" ]]; then ok "402 recorded in quota_skipped.log"; else bad "402 recorded in quota_skipped.log" "file empty or missing"; fi

@@ -237,7 +237,7 @@ class SpamtrollAPI
             case 401:
                 return 'API key not recognised (401).';
             case 402:
-                return 'Daily scan quota exhausted (402). Upgrade the plan at spamtroll.io/dashboard/billing.';
+                return 'Scan quota exhausted (402). See https://spamtroll.io/faq#limits.';
             case 403:
                 return 'Access refused (403) — the account is blocked or the platform is disabled.';
             case 404:
