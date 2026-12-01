@@ -390,7 +390,7 @@ HTTP_CODE=$(echo "$HTTP_RESPONSE" | tail -n1)
 RESPONSE=$(echo "$HTTP_RESPONSE" | sed '$d')
 
 # Quota exhausted — record one line in our skipped log and let the
-# message through. The user's plan ran out of daily scans, blocking
+# message through. The user's plan ran out of scan allowance, blocking
 # legitimate mail because of a billing condition is the wrong call.
 # The log file is rotated by the spamtroll-logrotate script that
 # ships with this plugin; the DA admin module reads it for the

@@ -2,6 +2,11 @@
 
 AI-powered spam detection plugin for [DirectAdmin](https://www.directadmin.com/) hosting panel. Integrates with [Spamtroll](https://spamtroll.io) to scan incoming emails in real-time using machine learning (RETVec + GPT).
 
+## Scan limits
+
+See [Limits and quotas](https://spamtroll.io/faq#limits) for current scan allowances, reset times and
+request limits.
+
 ## Features
 
 - **Real-time email scanning** via Exim ACL integration

@@ -799,7 +799,7 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
 
         <?php
         // Quota-skipped panel — surfaces "X messages were not scanned
-        // because daily quota was exhausted" with an upgrade CTA.
+        // because scan quota was exhausted" with a link to current limits.
         // Only shown when there's at least one entry in the trailing
         // 7 days, otherwise stays out of the way.
         $quotaSkipLog = (defined('LOG_DIR') ? LOG_DIR : '/var/log/spamtroll') . '/quota_skipped.log';
@@ -826,9 +826,9 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
         ?>
         <div class="alert alert-warning" style="margin-bottom: 16px;">
             <strong><?= (int)$quotaSkipCount ?> message<?= $quotaSkipCount === 1 ? '' : 's' ?> were not scanned in the last 7 days</strong> —
-            your Spamtroll daily quota was exhausted, so they were allowed through unscanned (fail-open). The most recent skip was at <?= htmlspecialchars($quotaSkipLast) ?>.
+            your Spamtroll scan quota was exhausted, so they were allowed through unscanned (fail-open). The most recent skip was at <?= htmlspecialchars($quotaSkipLast) ?>.
             <br />
-            <a href="https://spamtroll.io/dashboard/billing" target="_blank" rel="noopener" class="btn btn-primary" style="margin-top: 8px; display: inline-block;">Upgrade your plan →</a>
+            <a href="https://spamtroll.io/faq#limits" target="_blank" rel="noopener" class="btn btn-primary" style="margin-top: 8px; display: inline-block;">View scan limits →</a>
         </div>
         <?php endif; ?>
 
