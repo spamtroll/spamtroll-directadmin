@@ -23,18 +23,20 @@ request limits.
 - DirectAdmin >= 1.60.0
 - Exim (included with DirectAdmin)
 - `curl`, `jq` (auto-installed if missing)
-- Spamtroll API key ([get one here](https://spamtroll.io/dashboard))
+- A DirectAdmin platform API key from the [Spamtroll setup wizard](https://spamtroll.io/dashboard/setup)
 
 ## Installation
 
 ### DirectAdmin Plugin Manager (Recommended)
 
 1. Download the latest [DirectAdmin plugin archive](https://spamtroll.io/download/spamtroll-directadmin.tar.gz)
-2. Go to **DirectAdmin > Plugin Manager**
+2. At the **Admin Level**, open **Plugin Manager**.
 3. Click **Upload Plugin** and select the file
 4. The installer will set up all components automatically
 
 ### SSH / Command Line
+
+Run the installer as root on the DirectAdmin host.
 
 ```bash
 (
@@ -56,7 +58,7 @@ tar -xzf "$archive"
 1. Go to **DirectAdmin > Spamtroll Anti-Spam**
 2. Navigate to the **Settings** tab
 3. Enter your API key and enable spam filtering
-4. Click **Save Configuration**
+4. Click **Save Configuration**, then use **Test Connection** to check the saved key.
 
 ### Manual (config file)
 
@@ -155,6 +157,13 @@ The admin panel is accessible at **DirectAdmin > Spamtroll Anti-Spam** (admin-le
 - **Dashboard** -- 24h email statistics (total, blocked, safe), recent activity, and top blocked domains
 - **Settings** -- Enable/disable filtering, API key, whitelist/blacklist, connection test, and a manual content test (API URL, log level and timeout are pinned to safe defaults and not user-editable)
 - **Logs** -- Real-time log viewer with color-coded entries (blocked, safe, error)
+
+## Verify the first scan
+
+Send a benign email from a controlled external sender to a mailbox on the
+server. Check the plugin’s **Logs** tab and the first scan in the Spamtroll
+dashboard. Accepted mail with a scan verdict includes an
+`X-Spamtroll-Status` header. Use the inbound SMTP path for this check.
 
 ## Testing
 
