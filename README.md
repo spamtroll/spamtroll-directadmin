@@ -12,8 +12,8 @@ request limits.
 - **Real-time email scanning** via Exim ACL integration
 - **AI-powered detection** using RETVec and GPT models
 - **Admin panel** with Dashboard, Settings, and Logs tabs
-- **24h statistics** with top blocked domains overview
-- **Fail-open design** -- emails are accepted if the API is unreachable
+- **24h statistics** with a breakdown by sender domain for mail marked as spam
+- **Fail-open design** -- if the API is unreachable, Exim continues its normal checks without a Spamtroll verdict
 - **CSRF and XSS protection** in the admin interface
 - **Automatic log rotation** via logrotate
 - **Auto-updates** via DirectAdmin Plugin Manager
@@ -21,7 +21,8 @@ request limits.
 ## Requirements
 
 - DirectAdmin >= 1.60.0
-- Exim (included with DirectAdmin)
+- Exim with Easy Spam Fighter and its `custom.post` hook
+- DirectAdmin administrator access (root if installing from the command line)
 - `curl`, `jq` (auto-installed if missing)
 - A DirectAdmin platform API key from the [Spamtroll setup wizard](https://spamtroll.io/dashboard/setup)
 
@@ -32,7 +33,10 @@ request limits.
 1. Download the latest [DirectAdmin plugin archive](https://spamtroll.io/download/spamtroll-directadmin.tar.gz)
 2. At the **Admin Level**, open **Plugin Manager**.
 3. Click **Upload Plugin** and select the file
-4. The installer will set up all components automatically
+4. The installer will set up the plugin and Exim hooks.
+
+For an existing installation, use **Update** in Plugin Manager. DirectAdmin
+may ask you to confirm your password. The updater keeps your saved plugin configuration.
 
 ### SSH / Command Line
 
@@ -67,12 +71,16 @@ Edit `/usr/local/directadmin/plugins/spamtroll/data/spamtroll.conf`:
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | `ENABLED` | `false` | Enable/disable spam filtering |
-| `API_KEY` | _(empty)_ | Your Spamtroll API key |
-| `API_URL` | `https://api.spamtroll.io/api/v1/scan/check` | API endpoint |
+| `API_KEY` | _(empty)_ | Your DirectAdmin platform key in double quotes, e.g. `API_KEY="your_api_key_here"` |
 | `LOG_LEVEL` | `info` | Logging verbosity: `debug`, `info`, or `error` |
 | `TIMEOUT` | `5` | API request timeout in seconds |
 
-After manual changes, rebuild Exim config:
+The plugin uses the fixed API base URL `https://api.spamtroll.io/api/v1`. It
+adds `/scan/check` for scans and `/scan/status` for the connection test. The
+scanner reads the file on each scan. Saving through the panel resets
+`LOG_LEVEL` and `TIMEOUT` to their defaults.
+
+If you changed the Exim hooks themselves, rebuild the Exim configuration:
 
 ```bash
 cd /usr/local/directadmin && ./directadmin build exim_conf
@@ -154,8 +162,8 @@ SpamAssassin, outbound limits.
 
 The admin panel is accessible at **DirectAdmin > Spamtroll Anti-Spam** (admin-level only).
 
-- **Dashboard** -- 24h email statistics (total, blocked, safe), recent activity, and top blocked domains
-- **Settings** -- Enable/disable filtering, API key, whitelist/blacklist, connection test, and a manual content test (API URL, log level and timeout are pinned to safe defaults and not user-editable)
+- **Dashboard** -- 24h email statistics, recent activity and top sender domains for mail marked as spam. The **Blocked** label counts messages marked as spam. DirectAdmin applies your existing mail rules to those messages.
+- **Settings** -- Enable or disable filtering, save the API key, set the whitelist or blacklist, and run a connection or content test. Blacklist matches are marked as spam. The API URL, log level and timeout have no fields in the panel.
 - **Logs** -- Real-time log viewer with color-coded entries (blocked, safe, error)
 
 ## Verify the first scan
@@ -298,7 +306,7 @@ during installation or update without removing existing entries.
 **API connection fails**
 - Use the panel's connection test, which calls the authenticated `/scan/status` endpoint
 - Verify your API key at [spamtroll.io/dashboard](https://spamtroll.io/dashboard)
-- Check timeout setting (increase if network is slow)
+- Check that the server can reach `https://api.spamtroll.io`. The panel connection test uses its own timeout.
 
 **Permission errors in admin panel**
 - Configuration directory should be owned by `admin:mail` with mode `750`; the configuration file must be readable by `mail` and writable by `admin` (`640`, or `660` after a panel save)
