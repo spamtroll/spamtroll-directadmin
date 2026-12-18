@@ -50,6 +50,8 @@ API_URL="https://api.spamtroll.io/api/v1"
 LOG_LEVEL="info"  # debug, info, error
 WHITELIST=""
 BLACKLIST=""
+DISABLE_RBL="false"
+DISABLE_AI="false"
 
 # Decode one marker-prefixed argument.
 b64arg() {
@@ -112,6 +114,8 @@ if [[ -f "$CONFIG_FILE" ]]; then
             TIMEOUT)   TIMEOUT="$value" ;;
             WHITELIST) WHITELIST="$value" ;;
             BLACKLIST) BLACKLIST="$value" ;;
+            DISABLE_RBL) DISABLE_RBL="$value" ;;
+            DISABLE_AI) DISABLE_AI="$value" ;;
         esac
     done < "$CONFIG_FILE"
 fi
@@ -319,6 +323,17 @@ log "debug" "Checking email from=$(log_safe "$SENDER_EMAIL") ip=$(log_safe "$SEN
 # read other customers' mail out of `ps`. /proc/<pid>/environ is 0400
 # and readable only by the process owner. `source: "email"` selects the
 # mail-tuned RETVec model on the backend.
+# Optional backend checks disabled in the admin panel.
+# Keep the list in the exact lowercase names accepted by the API.
+DISABLED_CHECKS='[]'
+if [[ "${DISABLE_RBL,,}" == "true" && "${DISABLE_AI,,}" == "true" ]]; then
+    DISABLED_CHECKS='["rbl","ai"]'
+elif [[ "${DISABLE_RBL,,}" == "true" ]]; then
+    DISABLED_CHECKS='["rbl"]'
+elif [[ "${DISABLE_AI,,}" == "true" ]]; then
+    DISABLED_CHECKS='["ai"]'
+fi
+
 PAYLOAD=$(
     ST_CONTENT="$CONTENT" \
     ST_IP="$SENDER_IP" \
@@ -333,12 +348,14 @@ PAYLOAD=$(
     ST_LIST_UNSUB="$LIST_UNSUBSCRIBE" \
     ST_LIST_ID="$LIST_ID" \
     ST_PRECEDENCE="$PRECEDENCE" \
+    ST_DISABLED="$DISABLED_CHECKS" \
     jq -n '{
         content: $ENV.ST_CONTENT,
         source: "email",
         ip_address: $ENV.ST_IP,
         email: $ENV.ST_EMAIL,
         raw_message: $ENV.ST_RAW,
+        disabled_checks: ($ENV.ST_DISABLED | fromjson),
         headers: {
             from: $ENV.ST_FROM,
             to: $ENV.ST_TO,

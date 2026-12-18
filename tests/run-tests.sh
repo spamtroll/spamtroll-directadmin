@@ -77,6 +77,8 @@ LOG_LEVEL="${3-info}"
 TIMEOUT=${4-5}
 WHITELIST="${5-}"
 BLACKLIST="${6-}"
+DISABLE_RBL=${7-false}
+DISABLE_AI=${8-false}
 EOF
 }
 
@@ -266,6 +268,26 @@ expect_eq "$(jq -r '.headers.precedence' <<<"$PAYLOAD")" "bulk" "Precedence extr
 expect_contains "$(jq -r '.headers["received-spf"]' <<<"$PAYLOAD")" "permitted sender" "folded Received-SPF is unfolded"
 expect_contains "$(jq -r '.raw_message' <<<"$PAYLOAD")" "List-Id:" "raw_message carries the header block"
 expect_contains "$(jq -r '.raw_message' <<<"$PAYLOAD")" "plain body text" "raw_message carries the body"
+expect_eq "$(jq -c '.disabled_checks' <<<"$PAYLOAD")" "[]" "all checks are enabled by default"
+
+echo "== disabled checks =="
+
+write_config true "$API_KEY_VALUE" info 5 "" "" true false
+run_check
+PAYLOAD=$(cat "$CURL_BODY_LOG")
+expect_eq "$(jq -c '.disabled_checks' <<<"$PAYLOAD")" '["rbl"]' "disable_rbl sends only rbl"
+
+write_config true "$API_KEY_VALUE" info 5 "" "" false true
+run_check
+PAYLOAD=$(cat "$CURL_BODY_LOG")
+expect_eq "$(jq -c '.disabled_checks' <<<"$PAYLOAD")" '["ai"]' "disable_ai sends only ai"
+
+write_config true "$API_KEY_VALUE" info 5 "" "" true true
+run_check
+PAYLOAD=$(cat "$CURL_BODY_LOG")
+expect_eq "$(jq -c '.disabled_checks' <<<"$PAYLOAD")" '["rbl","ai"]' "both toggles send both checks"
+
+write_config true "$API_KEY_VALUE" info 5 "" "" false false
 
 echo "== body larger than message_body_visible =="
 

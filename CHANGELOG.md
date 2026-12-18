@@ -5,6 +5,11 @@ All notable changes to the DirectAdmin Plugin will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.3] - 2026-12-18
+
+### Added
+- Add "Disable RBL checks" and "Disable AI check" settings to the admin panel. The scanner sends them as `disabled_checks` in scan requests, so the backend skips the IP/RBL stage or the AI stage for this plugin. Both remain off by default and old configurations keep all checks enabled.
+
 ## [1.2.2] - 2026-12-18
 
 ### Added

@@ -117,6 +117,8 @@ if ($requestMethod === 'POST') {
                 'timeout' => 5,
                 'whitelist' => trim($_POST['whitelist'] ?? ''),
                 'blacklist' => trim($_POST['blacklist'] ?? ''),
+                'disable_rbl' => isset($_POST['disable_rbl']) && $_POST['disable_rbl'] === '1',
+                'disable_ai' => isset($_POST['disable_ai']) && $_POST['disable_ai'] === '1',
             ];
 
             // Validate API key format if provided
@@ -1066,6 +1068,27 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
                             <label for="blacklist">Blacklist</label>
                             <textarea id="blacklist" name="blacklist" rows="3" style="width: 100%; padding: 10px 12px; border: 1px solid var(--gray-300); border-radius: 6px; font-size: 14px; font-family: inherit; resize: vertical;"><?= htmlspecialchars($config['blacklist']) ?></textarea>
                             <p class="help">Comma-separated emails or domains to always block (e.g. spammer@evil.com, spam.org)</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-6">
+                        <div class="form-group">
+                            <div class="checkbox-group">
+                                <input type="checkbox" id="disable_rbl" name="disable_rbl" value="1" <?= $config['disable_rbl'] ? 'checked' : '' ?>>
+                                <label for="disable_rbl">Disable RBL checks</label>
+                            </div>
+                            <p class="help">Skip the Spamtroll IP check stage, including RBL/DNSBL and StopForumSpam lookups. Use this if rspamd or Exim already checks the same lists.</p>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="form-group">
+                            <div class="checkbox-group">
+                                <input type="checkbox" id="disable_ai" name="disable_ai" value="1" <?= $config['disable_ai'] ? 'checked' : '' ?>>
+                                <label for="disable_ai">Disable AI check</label>
+                            </div>
+                            <p class="help">Skip the optional AI analysis when the score is uncertain. All other checks still run.</p>
                         </div>
                     </div>
                 </div>

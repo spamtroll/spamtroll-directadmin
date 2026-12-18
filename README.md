@@ -74,6 +74,8 @@ Edit `/usr/local/directadmin/plugins/spamtroll/data/spamtroll.conf`:
 | `API_KEY` | _(empty)_ | Your DirectAdmin platform key in double quotes, e.g. `API_KEY="your_api_key_here"` |
 | `LOG_LEVEL` | `info` | Logging verbosity: `debug`, `info`, or `error` |
 | `TIMEOUT` | `5` | API request timeout in seconds |
+| `DISABLE_RBL` | `false` | Skip Spamtroll IP/RBL and StopForumSpam checks for this plugin |
+| `DISABLE_AI` | `false` | Skip the optional AI check for this plugin |
 
 The plugin uses the fixed API base URL `https://api.spamtroll.io/api/v1`. It
 adds `/scan/check` for scans and `/scan/status` for the connection test. The
@@ -163,7 +165,7 @@ SpamAssassin, outbound limits.
 The admin panel is accessible at **DirectAdmin > Spamtroll Anti-Spam** (admin-level only).
 
 - **Dashboard** -- 24h email statistics, recent activity, top sender domains for mail marked as spam, and a Quick Whitelist form to add one email address or domain from the home page. The **Blocked** label counts messages marked as spam. DirectAdmin applies your existing mail rules to those messages.
-- **Settings** -- Enable or disable filtering, save the API key, set the whitelist or blacklist, and run a connection or content test. Blacklist matches are marked as spam. The API URL, log level and timeout have no fields in the panel.
+- **Settings** -- Enable or disable filtering, save the API key, set the whitelist or blacklist, optionally disable RBL or AI checks, and run a connection or content test. Blacklist matches are marked as spam. The API URL, log level and timeout have no fields in the panel.
 - **Logs** -- Real-time log viewer with color-coded entries (blocked, safe, error)
 
 The plugin appears as a single entry in DirectAdmin's standard **Plugins** menu.
@@ -181,6 +183,7 @@ dashboard. Accepted mail with a scan verdict includes an
 ./tests/run-tests.sh          # exit-code contract, fail-open on every error path,
                               # argv hygiene, payload shape (needs bash 4+, jq)
 php tests/api-error-shapes.php  # the four API error-body shapes
+php tests/config-checks.php     # disable-check defaults and persistence
 ```
 
 `tests/run-tests.sh` stubs `curl`, so it never touches the network and

@@ -12,6 +12,7 @@ class SpamtrollAPI
     private $apiKey;
     private $baseUrl;
     private $timeout;
+    private array $disabledChecks = [];
 
     /**
      * Create a new API client
@@ -31,6 +32,12 @@ class SpamtrollAPI
         // /api/v1 into /api — giving 404s on every request.
         $this->baseUrl = $baseUrl ?? $config['api_url'];
         $this->timeout = $config['timeout'] ?? 10;
+        if (!empty($config['disable_rbl'])) {
+            $this->disabledChecks[] = 'rbl';
+        }
+        if (!empty($config['disable_ai'])) {
+            $this->disabledChecks[] = 'ai';
+        }
     }
 
     /**
@@ -62,11 +69,15 @@ class SpamtrollAPI
      */
     public function checkSpam(string $content, string $source = 'email'): array
     {
-        return $this->request('POST', '/scan/check', [
+        $payload = [
             'content' => $content,
             'source' => $source,
             'ip_address' => getenv('REMOTE_ADDR') ?: '127.0.0.1',
-        ]);
+        ];
+        if ($this->disabledChecks !== []) {
+            $payload['disabled_checks'] = $this->disabledChecks;
+        }
+        return $this->request('POST', '/scan/check', $payload);
     }
 
     /**

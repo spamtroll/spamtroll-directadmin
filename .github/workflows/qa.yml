@@ -168,6 +168,9 @@ jobs:
       - name: Config whitelist assertions
         run: php tests/config-whitelist.php
 
+      - name: Config check toggle assertions
+        run: php tests/config-checks.php
+
   phpstan:
     name: PHPStan
     runs-on: ubuntu-latest
