@@ -21,7 +21,7 @@ request limits.
 
 ## Requirements
 
-- DirectAdmin >= 1.60.0
+- DirectAdmin >= 1.689.0
 - Exim with Easy Spam Fighter and its `custom.post` hook
 - DirectAdmin administrator access (root if installing from the command line)
 - `curl`, `jq` (auto-installed if missing)
@@ -180,7 +180,10 @@ The admin panel is accessible at **DirectAdmin > Spamtroll Anti-Spam**.
 A reseller sees their own whitelist and the whitelists of users created under
 their reseller account. A regular user sees only their own whitelist. These
 panels do not show the API key, global settings, logs or the server-wide
-whitelist.
+whitelist. All three panels run as `root` through DirectAdmin's `*_run_as`
+plugin settings so they can read DirectAdmin account metadata owned by
+`diradmin`; DirectAdmin 1.689 or newer is required for reseller and user
+root run-as support.
 
 Per-account whitelists are stored in
 `/usr/local/directadmin/plugins/spamtroll/data/whitelists/<username>.conf`.

@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Add per-account sender whitelists. DirectAdmin users can open Spamtroll and manage the whitelist for mail sent to their domains. Resellers can manage their own whitelist and the whitelists of users created under their account. Admins can still manage the server-wide global whitelist and can view and edit every account whitelist from the new Account Whitelists tab.
-- Add reseller and user plugin pages and menu hooks, so the plugin link appears in all three DirectAdmin roles. Plugin access is now `access=user`.
+- Add reseller and user plugin pages and menu hooks, so the plugin link appears in all three DirectAdmin roles. Plugin access is now `access=user`. All role panels run as `root` through DirectAdmin run-as support so they can read DirectAdmin account metadata and write whitelist files; the minimum DirectAdmin version is now 1.689.
 
 ### Fixed
 - Fix the standard DirectAdmin menu hooks. The previous `hooks/admin_txt.html` used an invalid token format and DirectAdmin did not render a menu link. Admin, reseller and user hooks now use standard HTML links.

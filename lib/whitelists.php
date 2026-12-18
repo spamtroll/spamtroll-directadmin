@@ -298,11 +298,15 @@ class SpamtrollWhitelists
             return false;
         }
         @chmod($tmp, 0640);
+        @chown($tmp, 'admin');
+        @chgrp($tmp, 'mail');
         if (!@rename($tmp, $file)) {
             @unlink($tmp);
             return false;
         }
         @chmod($file, 0640);
+        @chown($file, 'admin');
+        @chgrp($file, 'mail');
         return true;
     }
 
