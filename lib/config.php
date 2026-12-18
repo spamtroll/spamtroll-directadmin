@@ -263,6 +263,82 @@ EOF;
     }
 
     /**
+     * Add one email or domain to the saved whitelist.
+     *
+     * Keeps every existing configuration value and avoids duplicates
+     * (compared case-insensitively).
+     *
+     * @param string $entry Single email address or domain
+     * @return array{success: bool, already: bool, message: string, error?: string}
+     */
+    public static function addWhitelistEntry(string $entry): array
+    {
+        $entry = trim($entry);
+        if ($entry === '') {
+            return [
+                'success' => false,
+                'already' => false,
+                'message' => '',
+                'error' => 'Please enter an email address or domain.',
+            ];
+        }
+
+        if (strpos($entry, ',') !== false) {
+            return [
+                'success' => false,
+                'already' => false,
+                'message' => '',
+                'error' => 'Add one email address or domain at a time.',
+            ];
+        }
+
+        if (!self::validateList($entry)) {
+            return [
+                'success' => false,
+                'already' => false,
+                'message' => '',
+                'error' => 'Invalid email or domain format.',
+            ];
+        }
+
+        $config = self::load();
+        $entries = array_values(array_filter(
+            array_map('trim', explode(',', (string)$config['whitelist'])),
+            static function (string $value): bool {
+                return $value !== '';
+            }
+        ));
+
+        foreach ($entries as $existing) {
+            if (strcasecmp($existing, $entry) === 0) {
+                return [
+                    'success' => true,
+                    'already' => true,
+                    'message' => $entry . ' is already in the whitelist.',
+                ];
+            }
+        }
+
+        $entries[] = $entry;
+        $config['whitelist'] = implode(', ', $entries);
+
+        if (!self::save($config)) {
+            return [
+                'success' => false,
+                'already' => false,
+                'message' => '',
+                'error' => 'Failed to save whitelist. Check configuration file permissions.',
+            ];
+        }
+
+        return [
+            'success' => true,
+            'already' => false,
+            'message' => 'Added ' . $entry . ' to the whitelist.',
+        ];
+    }
+
+    /**
      * Validate a comma-separated list of emails/domains
      *
      * @param string $list Comma-separated list

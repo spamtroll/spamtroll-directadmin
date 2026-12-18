@@ -165,6 +165,9 @@ jobs:
       - name: Error-shape assertions
         run: php tests/api-error-shapes.php
 
+      - name: Config whitelist assertions
+        run: php tests/config-whitelist.php
+
   phpstan:
     name: PHPStan
     runs-on: ubuntu-latest
@@ -261,7 +264,7 @@ jobs:
             lib/stats.php \
             admin/index.html \
             hooks/admin_txt.html \
-            images/menu.json
+            images/admin_icon.svg
           do
             tar -tzf plugin.tar.gz "$entry" > /dev/null
             echo "  ok  ${entry}"

@@ -5,6 +5,17 @@ All notable changes to the DirectAdmin Plugin will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.2] - 2026-12-18
+
+### Added
+- Add a Quick Whitelist form to the dashboard home page so an admin can add one email address or domain without opening Settings. Existing whitelist entries and the rest of the configuration are preserved; invalid entries and duplicates are rejected.
+
+### Fixed
+- Fix horizontal scrolling in the two-column admin panel layout. The container uses the full available width, flex columns can shrink, cards can scroll wide tables internally, and narrow screens stack cleanly.
+- Remove the separate Spamtroll admin menu section from the Evolution skin. The plugin now appears as a single entry in the standard Plugins menu.
+
+## [Unreleased]
+
 ## [1.2.1] - 2026-12-01
 
 - Refer to the [Spamtroll limits and quotas FAQ](https://spamtroll.io/faq#limits) for current scan allowances and reset times.

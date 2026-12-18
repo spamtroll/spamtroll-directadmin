@@ -162,9 +162,11 @@ SpamAssassin, outbound limits.
 
 The admin panel is accessible at **DirectAdmin > Spamtroll Anti-Spam** (admin-level only).
 
-- **Dashboard** -- 24h email statistics, recent activity and top sender domains for mail marked as spam. The **Blocked** label counts messages marked as spam. DirectAdmin applies your existing mail rules to those messages.
+- **Dashboard** -- 24h email statistics, recent activity, top sender domains for mail marked as spam, and a Quick Whitelist form to add one email address or domain from the home page. The **Blocked** label counts messages marked as spam. DirectAdmin applies your existing mail rules to those messages.
 - **Settings** -- Enable or disable filtering, save the API key, set the whitelist or blacklist, and run a connection or content test. Blacklist matches are marked as spam. The API URL, log level and timeout have no fields in the panel.
 - **Logs** -- Real-time log viewer with color-coded entries (blocked, safe, error)
+
+The plugin appears as a single entry in DirectAdmin's standard **Plugins** menu.
 
 ## Verify the first scan
 
@@ -332,8 +334,7 @@ during installation or update without removing existing entries.
 |-- hooks/
 |   `-- admin_txt.html       # DA hook for admin menu
 |-- images/
-|   |-- admin_icon.svg       # Menu icon
-|   `-- menu.json            # Evolution skin menu
+|   `-- admin_icon.svg       # Menu icon
 |-- lib/
 |   |-- api.php              # API client library
 |   |-- config.php           # Configuration manager

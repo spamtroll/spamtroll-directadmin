@@ -148,6 +148,18 @@ if ($requestMethod === 'POST') {
             }
             break;
 
+        case 'whitelist_add':
+            $result = SpamtrollConfig::addWhitelistEntry($_POST['whitelist_entry'] ?? '');
+            if ($result['success']) {
+                $config = SpamtrollConfig::load();
+                $message = $result['message'];
+                $messageType = $result['already'] ? 'warning' : 'success';
+            } else {
+                $message = $result['error'];
+                $messageType = 'error';
+            }
+            break;
+
         case 'test':
             $result = SpamtrollConfig::testConnection();
             if ($result['success']) {
@@ -200,6 +212,12 @@ if ($requestMethod === 'POST') {
             }
             break;
     }
+}
+
+// The quick-whitelist form posts to its own action; after handling the
+// request render the dashboard so the admin lands back on the plugin home page.
+if ($action === 'whitelist_add') {
+    $action = 'dashboard';
 }
 
 // Get stats for dashboard
@@ -314,13 +332,16 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
         }
 
         .container {
-            max-width: 1200px;
+            width: 100%;
+            max-width: 100%;
             margin: 0 auto;
             padding: 20px;
         }
 
         .header {
             display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
             align-items: center;
             justify-content: space-between;
             margin-bottom: 24px;
@@ -343,6 +364,7 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
 
         .nav {
             display: flex;
+            flex-wrap: wrap;
             gap: 8px;
         }
 
@@ -370,6 +392,9 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
             box-shadow: 0 1px 3px rgba(0,0,0,0.1);
             padding: 20px;
             margin-bottom: 20px;
+            max-width: 100%;
+            min-width: 0;
+            overflow-x: auto;
         }
 
         .card h2 {
@@ -586,11 +611,26 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
 
         .row {
             display: flex;
+            flex-wrap: wrap;
             gap: 20px;
         }
 
         .col-6 {
-            flex: 1;
+            flex: 1 1 340px;
+            min-width: 0;
+        }
+
+        .quick-whitelist-form {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            gap: 12px;
+        }
+
+        .quick-whitelist-form .form-group {
+            flex: 1 1 260px;
+            min-width: 0;
+            margin-bottom: 0;
         }
 
         /* Hourly bar chart: bars on top row, labels on a separate
@@ -680,6 +720,10 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
         @media (max-width: 768px) {
             .row {
                 flex-direction: column;
+            }
+
+            .col-6 {
+                flex: 1 1 auto;
             }
         }
 
@@ -792,7 +836,7 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
         </div>
 
         <?php if ($message): ?>
-        <div class="alert alert-<?= htmlspecialchars($messageType === 'success' ? 'success' : 'error', ENT_QUOTES) ?>">
+        <div class="alert alert-<?= htmlspecialchars(in_array($messageType, ['success', 'warning'], true) ? $messageType : 'error', ENT_QUOTES) ?>">
             <?= htmlspecialchars($message) ?>
         </div>
         <?php endif; ?>
@@ -860,6 +904,19 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
                     <?php endif; ?>
                 </div>
             </div>
+        </div>
+
+        <div class="card">
+            <h2>Quick Whitelist</h2>
+            <form method="post" action="?action=whitelist_add" class="quick-whitelist-form">
+                <input type="hidden" name="csrftoken" value="<?= htmlspecialchars($csrfToken) ?>">
+                <div class="form-group">
+                    <label for="whitelist_entry">Add email or domain to whitelist</label>
+                    <input type="text" id="whitelist_entry" name="whitelist_entry" placeholder="trusted@example.com or example.org">
+                    <p class="help">Adds one address or domain to the existing whitelist. Messages from whitelisted senders are always allowed.</p>
+                </div>
+                <button type="submit" class="btn btn-primary">Add to Whitelist</button>
+            </form>
         </div>
 
         <div class="card">
