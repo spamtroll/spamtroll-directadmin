@@ -152,7 +152,7 @@ jobs:
         run: |
           set -uo pipefail
           rc=0
-          for f in lib/*.php admin/index.html tests/api-error-shapes.php; do
+          for f in lib/*.php admin/index.html reseller/index.html user/index.html tests/*.php; do
             if out=$(php -l "$f" 2>&1); then
               echo "  ok  $f"
             else
@@ -170,6 +170,9 @@ jobs:
 
       - name: Config check toggle assertions
         run: php tests/config-checks.php
+
+      - name: Per-account whitelist assertions
+        run: php tests/whitelists.php
 
   phpstan:
     name: PHPStan
@@ -265,9 +268,17 @@ jobs:
             lib/api.php \
             lib/config.php \
             lib/stats.php \
+            lib/whitelists.php \
+            lib/whitelist-panel.php \
             admin/index.html \
+            reseller/index.html \
+            user/index.html \
             hooks/admin_txt.html \
-            images/admin_icon.svg
+            hooks/reseller_txt.html \
+            hooks/user_txt.html \
+            images/admin_icon.svg \
+            images/reseller_icon.svg \
+            images/user_icon.svg
           do
             tar -tzf plugin.tar.gz "$entry" > /dev/null
             echo "  ok  ${entry}"
@@ -277,7 +288,9 @@ jobs:
             scripts/install.sh \
             scripts/uninstall.sh \
             scripts/update.sh \
-            admin/index.html
+            admin/index.html \
+            reseller/index.html \
+            user/index.html
           do
             tar -tvzf plugin.tar.gz "$entry" | grep -q '^-rwx' \
               || { echo "::error::${entry} lost its executable bit"; exit 1; }

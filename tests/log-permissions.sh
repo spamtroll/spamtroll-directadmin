@@ -72,6 +72,8 @@ fi
 bash "$PLUGIN/scripts/update.sh" > "$WORK/update.out"
 assert_writable "$WORK/var/log/spamtroll.log"
 assert_writable "$WORK/var/log/spamtroll/quota_skipped.log"
+[[ "$(stat -c '%a %U %G' "$PLUGIN/data/whitelists")" == '2750 admin mail' ]]
+echo '  ok  update creates admin:mail per-account whitelist directory'
 grep -q 'preserved log entry' "$WORK/var/log/spamtroll.log"
 [[ "$(sha256sum "$PLUGIN/data/spamtroll.conf")" == "$CONFIG_HASH" ]]
 [[ "$(readlink "$WORK/usr/local/bin/spamtroll-check")" == "$PLUGIN/exim/spamtroll-check" ]]
@@ -97,4 +99,5 @@ assert_writable "$WORK/var/log/spamtroll.log"
 assert_writable "$WORK/var/log/spamtroll/quota_skipped.log"
 grep -q '^ENABLED=false$' "$PLUGIN/data/spamtroll.conf"
 [[ "$(stat -c '%a %U %G' "$PLUGIN/data/spamtroll.conf")" == '640 admin mail' ]]
+[[ "$(stat -c '%a %U %G' "$PLUGIN/data/whitelists")" == '2750 admin mail' ]]
 echo '  ok  fresh install provisions logs and keeps scanning disabled'

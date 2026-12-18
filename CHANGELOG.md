@@ -5,6 +5,20 @@ All notable changes to the DirectAdmin Plugin will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-18
+
+### Added
+- Add per-account sender whitelists. DirectAdmin users can open Spamtroll and manage the whitelist for mail sent to their domains. Resellers can manage their own whitelist and the whitelists of users created under their account. Admins can still manage the server-wide global whitelist and can view and edit every account whitelist from the new Account Whitelists tab.
+- Add reseller and user plugin pages and menu hooks, so the plugin link appears in all three DirectAdmin roles. Plugin access is now `access=user`.
+
+### Fixed
+- Fix the standard DirectAdmin menu hooks. The previous `hooks/admin_txt.html` used an invalid token format and DirectAdmin did not render a menu link. Admin, reseller and user hooks now use standard HTML links.
+- Make the scanner read envelope recipients from the Exim ACL, resolve the DirectAdmin owner of each recipient domain from `/etc/virtual/domainowners`, and skip scanning only when the sender is whitelisted for all resolved recipient owners. Unknown or mixed owners fail safe to scanning. The server-wide admin whitelist still has priority, and the server-wide admin blacklist still wins over a per-account whitelist.
+
+### Changed
+- Install and update create or repair the per-account whitelist directory with owner `admin:mail` and mode `2750` so panels can save lists and Exim can read them.
+- Add regression tests for per-account whitelist storage, reseller/user/admin authorization, scanner matching and role panel packaging.
+
 ## [1.2.3] - 2026-12-18
 
 ### Added

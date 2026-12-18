@@ -1,0 +1,14 @@
+#!/usr/local/bin/php
+<?php
+/**
+ * Spamtroll DirectAdmin Reseller Panel
+ *
+ * A logged-in reseller can manage their own whitelist and the whitelist
+ * of users created under their reseller account.
+ */
+
+define('PLUGIN_DIR', dirname(__DIR__));
+
+require_once PLUGIN_DIR . '/lib/whitelist-panel.php';
+
+spamtroll_render_whitelist_panel('reseller', (string)(getenv('USERNAME') ?: ''));

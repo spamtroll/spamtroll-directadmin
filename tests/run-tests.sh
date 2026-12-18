@@ -65,6 +65,10 @@ export PATH="$WORK/bin:$PATH"
 export SPAMTROLL_CONFIG_FILE="$WORK/spamtroll.conf"
 export SPAMTROLL_LOG_FILE="$WORK/spamtroll.log"
 export LOG_DIR="$WORK/logdir"
+export SPAMTROLL_WHITELIST_DIR="$WORK/whitelists"
+export SPAMTROLL_DOMAIN_OWNERS="$WORK/domainowners"
+mkdir -p "$WORK/whitelists"
+: > "$WORK/domainowners"
 
 b64() { printf '%s' "$1" | base64 | tr -d '\n'; }
 
@@ -89,6 +93,7 @@ write_spool() {
 # run_check <from> <to> <subject> <raw-headers>
 # Returns the script's stdout in $OUT and its exit status in $RC.
 run_check() {
+    local recipients="${5-}"
     : > "$SPAMTROLL_LOG_FILE"
     OUT=$("$CHECK" \
         "i198.51.100.7" \
@@ -100,7 +105,8 @@ run_check() {
         "u$(b64 "${3:-Hello there}")" \
         "n$(b64 "<abc@example.com>")" \
         "h$(b64 "${4:-From: Sender <sender@example.com>}")" \
-        "b$(b64 "short fallback body")")
+        "b$(b64 "short fallback body")" \
+        "r$(b64 "$recipients")")
     RC=$?
 }
 
@@ -231,6 +237,55 @@ expect_rc 0 "whitelisted sender exits 0"
 write_config true "$API_KEY_VALUE" info 5 "" "example.com"
 run_check
 expect_rc 1 "blacklisted sender domain exits 1"
+
+echo "== per-account whitelist =="
+
+cat > "$SPAMTROLL_DOMAIN_OWNERS" <<'OWNERS'
+example.org: alice
+example.net: bob
+OWNERS
+cat > "$SPAMTROLL_WHITELIST_DIR/alice.conf" <<'WL'
+# Spamtroll per-account whitelist
+WHITELIST="sender@example.com"
+WL
+: > "$SPAMTROLL_WHITELIST_DIR/bob.conf"
+write_config true "$API_KEY_VALUE" info 5 "" ""
+api_reply "$(ok_body blocked 20)" 200
+
+run_check "" "victim@example.org" "" "" "victim@example.org"
+expect_rc 0 "recipient owner whitelist skips scanning"
+expect_contains "$(cat "$SPAMTROLL_LOG_FILE")" "scope=account owner=alice" "account whitelist logs its owner scope"
+expect_not_contains "$(cat "$SPAMTROLL_LOG_FILE")" "score=20" "whitelisted account skips the API verdict"
+
+run_check "" "victim@example.net" "" "" "victim@example.net"
+expect_rc 1 "other owner without the sender is still scanned"
+
+run_check "" "victim@example.org" "" "" "victim@example.org, victim@example.net"
+expect_rc 1 "mixed owners require every recipient owner to whitelist"
+
+cat > "$SPAMTROLL_WHITELIST_DIR/bob.conf" <<'WL'
+WHITELIST="example.com"
+WL
+run_check "" "victim@example.org" "" "" "victim@example.org, victim@example.net"
+expect_rc 0 "all recipient owners whitelisting the domain skips scanning"
+
+run_check "" "victim@example.org" "" "" "victim@unknown.example"
+expect_rc 1 "unknown recipient owner fails safe to scanning"
+
+run_check "" "victim@example.org" "" "" "victim@example.org, victim@unknown.example"
+expect_rc 1 "mixed resolved and unknown recipient fails safe to scanning"
+
+printf 'example.org: ../alice\n' > "$SPAMTROLL_DOMAIN_OWNERS"
+run_check "" "victim@example.org" "" "" "victim@example.org"
+expect_rc 1 "unsafe owner name in domainowners is ignored"
+
+cat > "$SPAMTROLL_DOMAIN_OWNERS" <<'OWNERS'
+example.org: alice
+example.net: bob
+OWNERS
+write_config true "$API_KEY_VALUE" info 5 "" "example.com"
+run_check "" "victim@example.org" "" "" "victim@example.org"
+expect_rc 1 "global admin blacklist beats a per-account whitelist"
 
 echo "== argument integrity and log-injection =="
 

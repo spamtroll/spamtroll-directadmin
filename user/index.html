@@ -1,0 +1,14 @@
+#!/usr/local/bin/php
+<?php
+/**
+ * Spamtroll DirectAdmin User Panel
+ *
+ * A logged-in hosting user can manage the sender whitelist that applies
+ * to domains owned by their DirectAdmin account.
+ */
+
+define('PLUGIN_DIR', dirname(__DIR__));
+
+require_once PLUGIN_DIR . '/lib/whitelist-panel.php';
+
+spamtroll_render_whitelist_panel('user', (string)(getenv('USERNAME') ?: ''));

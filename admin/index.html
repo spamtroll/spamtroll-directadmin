@@ -25,6 +25,7 @@ if (preg_match('/^version=(.+)$/m', (string)@file_get_contents(PLUGIN_DIR . '/pl
 require_once PLUGIN_DIR . '/lib/config.php';
 require_once PLUGIN_DIR . '/lib/api.php';
 require_once PLUGIN_DIR . '/lib/stats.php';
+require_once PLUGIN_DIR . '/lib/whitelist-panel.php';
 
 // DirectAdmin CGI environment — DA does not populate PHP superglobals
 parse_str(getenv('QUERY_STRING') ?: '', $_GET);
@@ -46,8 +47,8 @@ foreach (explode('; ', $cookieStr) as $pair) {
 }
 
 // CSRF protection is deliberately not implemented here:
-//   * The plugin's plugin.conf has `access=admin`, so DA has already
-//     authenticated the caller and checked their admin privilege
+//   * This script lives under the admin plugin entry point, so DA has
+//     already authenticated the caller and checked their admin role
 //     before the script even runs.
 //   * DA's session cookie is HttpOnly + SameSite=Lax, so a cross-
 //     origin form POST from an attacker's page will NOT carry the
@@ -96,6 +97,11 @@ $action = $_GET['action'] ?? 'dashboard';
 
 // Load current configuration
 $config = SpamtrollConfig::load();
+
+$actorAccount = trim((string)(getenv('USERNAME') ?: 'admin'));
+$accounts = new SpamtrollAccounts();
+$accountWhitelists = new SpamtrollWhitelists();
+$selectedWhitelistAccount = trim((string)($_GET['account'] ?? $_POST['account'] ?? ''));
 
 // Process POST requests
 $message = '';
@@ -148,6 +154,23 @@ if ($requestMethod === 'POST') {
                 $message = 'Failed to save configuration. Check file permissions.';
                 $messageType = 'error';
             }
+            break;
+
+        case 'account_whitelist_save':
+        case 'account_whitelist_add':
+            $selectedWhitelistAccount = trim((string)($_POST['account'] ?? $selectedWhitelistAccount));
+            $handled = spamtroll_whitelist_handle_post(
+                $accounts,
+                $accountWhitelists,
+                'admin',
+                $actorAccount,
+                $selectedWhitelistAccount,
+                (string)$action,
+                $_POST
+            );
+            $message = $handled['message'];
+            $messageType = $handled['messageType'];
+            $action = 'whitelists';
             break;
 
         case 'whitelist_add':
@@ -220,6 +243,13 @@ if ($requestMethod === 'POST') {
 // request render the dashboard so the admin lands back on the plugin home page.
 if ($action === 'whitelist_add') {
     $action = 'dashboard';
+}
+
+if ($action === 'whitelists' && $selectedWhitelistAccount !== ''
+    && !$accounts->canEdit('admin', $actorAccount, $selectedWhitelistAccount)) {
+    $message = 'Invalid account selected.';
+    $messageType = 'error';
+    $selectedWhitelistAccount = '';
 }
 
 // Get stats for dashboard
@@ -833,6 +863,7 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
             <nav class="nav">
                 <a href="?action=dashboard" class="<?= $action === 'dashboard' ? 'active' : '' ?>">Dashboard</a>
                 <a href="?action=settings" class="<?= $action === 'settings' ? 'active' : '' ?>">Settings</a>
+                <a href="?action=whitelists" class="<?= $action === 'whitelists' ? 'active' : '' ?>">Account Whitelists</a>
                 <a href="?action=logs" class="<?= $action === 'logs' ? 'active' : '' ?>">Logs</a>
             </nav>
         </div>
@@ -909,13 +940,13 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
         </div>
 
         <div class="card">
-            <h2>Quick Whitelist</h2>
+            <h2>Global Whitelist</h2>
             <form method="post" action="?action=whitelist_add" class="quick-whitelist-form">
                 <input type="hidden" name="csrftoken" value="<?= htmlspecialchars($csrfToken) ?>">
                 <div class="form-group">
-                    <label for="whitelist_entry">Add email or domain to whitelist</label>
+                    <label for="whitelist_entry">Add email or domain to server-wide whitelist</label>
                     <input type="text" id="whitelist_entry" name="whitelist_entry" placeholder="trusted@example.com or example.org">
-                    <p class="help">Adds one address or domain to the existing whitelist. Messages from whitelisted senders are always allowed.</p>
+                    <p class="help">Adds one address or domain to the global whitelist. Applies to all domains on the server. Per-account lists are under Account Whitelists.</p>
                 </div>
                 <button type="submit" class="btn btn-primary">Add to Whitelist</button>
             </form>
@@ -1058,9 +1089,9 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
                 <div class="row">
                     <div class="col-6">
                         <div class="form-group">
-                            <label for="whitelist">Whitelist</label>
+                            <label for="whitelist">Global Whitelist</label>
                             <textarea id="whitelist" name="whitelist" rows="3" style="width: 100%; padding: 10px 12px; border: 1px solid var(--gray-300); border-radius: 6px; font-size: 14px; font-family: inherit; resize: vertical;"><?= htmlspecialchars($config['whitelist']) ?></textarea>
-                            <p class="help">Comma-separated emails or domains to always allow (e.g. trusted@example.com, example.org)</p>
+                            <p class="help">Comma-separated emails or domains to always allow for the whole server (e.g. trusted@example.com, example.org). Per-account lists are under Account Whitelists.</p>
                         </div>
                     </div>
                     <div class="col-6">
@@ -1208,6 +1239,78 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
                 <?php endif; ?>
             </table>
         </div>
+
+        <?php elseif ($action === 'whitelists'): ?>
+        <!-- Per-account whitelists -->
+        <div class="card">
+            <h2>Account Whitelists</h2>
+            <p class="help" style="margin-bottom: 16px; font-size: 13px;">
+                Each DirectAdmin account can have its own sender whitelist for mail delivered to domains owned by that account.
+                Resellers manage their own list and users created under them; users manage only their own list.
+                The server-wide global whitelist is managed on the Dashboard and Settings tabs.
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Account</th>
+                        <th>Type</th>
+                        <th>Creator</th>
+                        <th>Domains</th>
+                        <th>Whitelist</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($accounts->all() as $info):
+                        $accountName = $info['username'];
+                        $accountList = $accountWhitelists->load($accountName);
+                    ?>
+                    <tr>
+                        <td><strong><?= htmlspecialchars($accountName) ?></strong></td>
+                        <td><?= htmlspecialchars($info['type']) ?></td>
+                        <td><?= htmlspecialchars($info['creator']) ?></td>
+                        <td style="max-width: 280px; word-break: break-word;"><?= htmlspecialchars(implode(', ', $info['domains'])) ?></td>
+                        <td style="max-width: 280px; word-break: break-word;"><?= $accountList !== '' ? htmlspecialchars($accountList) : '<span style="color: var(--gray-600);">(empty)</span>' ?></td>
+                        <td><a href="?action=whitelists&amp;account=<?= rawurlencode($accountName) ?>">Edit</a></td>
+                    </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+
+        <?php if ($selectedWhitelistAccount !== ''):
+            $selectedInfo = $accounts->get($selectedWhitelistAccount);
+            $selectedList = $accountWhitelists->load($selectedWhitelistAccount);
+        ?>
+        <div class="card">
+            <h2>Whitelist for <?= htmlspecialchars($selectedWhitelistAccount) ?></h2>
+            <p class="help" style="margin-bottom: 16px; font-size: 13px;">
+                <?= htmlspecialchars(ucfirst($selectedInfo['type'] ?? 'account')) ?>
+                <?php if (!empty($selectedInfo['creator'])): ?> &middot; creator: <?= htmlspecialchars($selectedInfo['creator']) ?><?php endif; ?>
+                <?php if (!empty($selectedInfo['domains'])): ?> &middot; domains: <?= htmlspecialchars(implode(', ', $selectedInfo['domains'])) ?><?php endif; ?>
+            </p>
+            <form method="post" action="?action=account_whitelist_save">
+                <input type="hidden" name="account" value="<?= htmlspecialchars($selectedWhitelistAccount) ?>">
+                <div class="form-group">
+                    <label for="account-whitelist">Whitelisted emails or domains</label>
+                    <textarea id="account-whitelist" name="whitelist" rows="4" style="width: 100%; padding: 10px 12px; border: 1px solid var(--gray-300); border-radius: 6px; font-size: 14px; font-family: inherit; resize: vertical;" placeholder="trusted@example.com, example.org"><?= htmlspecialchars($selectedList) ?></textarea>
+                    <p class="help">Comma-separated emails or domains allowed for mail delivered to this account's domains.</p>
+                </div>
+                <button type="submit" class="btn btn-primary">Save Account Whitelist</button>
+            </form>
+        </div>
+        <div class="card">
+            <h2>Quick Add for <?= htmlspecialchars($selectedWhitelistAccount) ?></h2>
+            <form method="post" action="?action=account_whitelist_add" class="quick-whitelist-form">
+                <input type="hidden" name="account" value="<?= htmlspecialchars($selectedWhitelistAccount) ?>">
+                <div class="form-group">
+                    <label for="account-whitelist-entry">Add email or domain to this account's whitelist</label>
+                    <input type="text" id="account-whitelist-entry" name="whitelist_entry" placeholder="trusted@example.com or example.org">
+                </div>
+                <button type="submit" class="btn btn-primary">Add to Account Whitelist</button>
+            </form>
+        </div>
+        <?php endif; ?>
 
         <?php elseif ($action === 'logs'): ?>
         <!-- Logs -->

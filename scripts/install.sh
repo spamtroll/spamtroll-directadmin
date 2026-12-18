@@ -98,10 +98,14 @@ fi
 #     mode 0750 on dirs and 0640 on files.
 echo ""
 echo "Setting up data directory..."
-mkdir -p "$DATA_DIR/cache"
+mkdir -p "$DATA_DIR/cache" "$DATA_DIR/whitelists"
 chown -R admin:mail "$DATA_DIR"
 chmod 750 "$DATA_DIR"
 chmod 750 "$DATA_DIR/cache"
+# Per-account whitelist files are written by the panel (running as admin)
+# and read by Exim (group mail). The setgid bit makes new files inherit
+# group mail so an account can save its whitelist without root help.
+chmod 2750 "$DATA_DIR/whitelists"
 echo -e "${GREEN}Created: $DATA_DIR${NC}"
 
 # Create config file (if not exists)

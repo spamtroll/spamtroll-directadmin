@@ -11,7 +11,8 @@ request limits.
 
 - **Real-time email scanning** via Exim ACL integration
 - **AI-powered detection** using RETVec and GPT models
-- **Admin panel** with Dashboard, Settings, and Logs tabs
+- **Admin panel** with Dashboard, Settings, Account Whitelists, and Logs tabs
+- **Reseller and user whitelist panels** with per-account sender whitelists
 - **24h statistics** with a breakdown by sender domain for mail marked as spam
 - **Fail-open design** -- if the API is unreachable, Exim continues its normal checks without a Spamtroll verdict
 - **CSRF and XSS protection** in the admin interface
@@ -160,15 +161,33 @@ Authenticated SMTP submissions and mail injected over loopback
 through everything else DirectAdmin puts in the DATA ACL — ClamAV,
 SpamAssassin, outbound limits.
 
-## Admin Panel
+## Panels and per-account whitelists
 
-The admin panel is accessible at **DirectAdmin > Spamtroll Anti-Spam** (admin-level only).
+The plugin appears as a single entry in DirectAdmin's standard **Plugins** menu
+for admins, resellers and users.
 
-- **Dashboard** -- 24h email statistics, recent activity, top sender domains for mail marked as spam, and a Quick Whitelist form to add one email address or domain from the home page. The **Blocked** label counts messages marked as spam. DirectAdmin applies your existing mail rules to those messages.
-- **Settings** -- Enable or disable filtering, save the API key, set the whitelist or blacklist, optionally disable RBL or AI checks, and run a connection or content test. Blacklist matches are marked as spam. The API URL, log level and timeout have no fields in the panel.
+### Admin
+
+The admin panel is accessible at **DirectAdmin > Spamtroll Anti-Spam**.
+
+- **Dashboard** -- 24h email statistics, recent activity, top sender domains for mail marked as spam, and a Global Whitelist form to add one email address or domain from the home page. The **Blocked** label counts messages marked as spam. DirectAdmin applies your existing mail rules to those messages.
+- **Settings** -- Enable or disable filtering, save the API key, set the global whitelist or blacklist, optionally disable RBL or AI checks, and run a connection or content test. Blacklist matches are marked as spam. The API URL, log level and timeout have no fields in the panel.
+- **Account Whitelists** -- View all DirectAdmin accounts and edit the per-account whitelist for any user, reseller or admin account.
 - **Logs** -- Real-time log viewer with color-coded entries (blocked, safe, error)
 
-The plugin appears as a single entry in DirectAdmin's standard **Plugins** menu.
+### Reseller and user
+
+A reseller sees their own whitelist and the whitelists of users created under
+their reseller account. A regular user sees only their own whitelist. These
+panels do not show the API key, global settings, logs or the server-wide
+whitelist.
+
+Per-account whitelists are stored in
+`/usr/local/directadmin/plugins/spamtroll/data/whitelists/<username>.conf`.
+The scanner checks the server-wide admin whitelist first, then the server-wide
+admin blacklist, then the per-account whitelist for the owner of each recipient
+domain. The per-account list applies only when all resolved recipient owners
+allow the sender. Unknown or mixed owners fail safe to scanning.
 
 ## Verify the first scan
 
@@ -184,6 +203,7 @@ dashboard. Accepted mail with a scan verdict includes an
                               # argv hygiene, payload shape (needs bash 4+, jq)
 php tests/api-error-shapes.php  # the four API error-body shapes
 php tests/config-checks.php     # disable-check defaults and persistence
+php tests/whitelists.php        # per-account storage and role authorization
 ```
 
 `tests/run-tests.sh` stubs `curl`, so it never touches the network and
@@ -315,6 +335,7 @@ during installation or update without removing existing entries.
 
 **Permission errors in admin panel**
 - Configuration directory should be owned by `admin:mail` with mode `750`; the configuration file must be readable by `mail` and writable by `admin` (`640`, or `660` after a panel save)
+- Per-account whitelist directory should be owned by `admin:mail` with mode `2750`; whitelist files are `admin:mail` with mode `640`
 - Main and quota-skipped logs should be owned by `admin:mail` with mode `660`
 
 ## File Structure
@@ -324,10 +345,15 @@ during installation or update without removing existing entries.
 |-- plugin.conf              # Plugin metadata
 |-- admin/
 |   `-- index.html           # Admin panel (PHP/CGI)
+|-- reseller/
+|   `-- index.html           # Reseller whitelist panel
+|-- user/
+|   `-- index.html           # User whitelist panel
 |-- assets/
 |   `-- spamtroll-logo.svg   # Logo
 |-- data/
 |   |-- spamtroll.conf       # Runtime configuration
+|   |-- whitelists/          # Per-account whitelists (<username>.conf)
 |   `-- cache/               # Stats cache
 |-- exim/
 |   |-- acl_check_message.pre.conf   # Pre-scan hook (X-Spamtroll-* headers)
@@ -335,13 +361,19 @@ during installation or update without removing existing entries.
 |   |-- spamtroll-check      # Email check script
 |   `-- spamtroll-logrotate  # Logrotate config
 |-- hooks/
-|   `-- admin_txt.html       # DA hook for admin menu
+|   |-- admin_txt.html       # DA hook for admin menu
+|   |-- reseller_txt.html    # DA hook for reseller menu
+|   `-- user_txt.html        # DA hook for user menu
 |-- images/
-|   `-- admin_icon.svg       # Menu icon
+|   |-- admin_icon.svg       # Admin menu icon
+|   |-- reseller_icon.svg    # Reseller menu icon
+|   `-- user_icon.svg        # User menu icon
 |-- lib/
 |   |-- api.php              # API client library
 |   |-- config.php           # Configuration manager
-|   `-- stats.php            # Statistics collector
+|   |-- stats.php            # Statistics collector
+|   |-- whitelists.php       # Per-account whitelist store and accounts
+|   `-- whitelist-panel.php  # Reseller/user whitelist panel
 `-- scripts/
     |-- install.sh           # Installation script
     |-- uninstall.sh         # Uninstallation script

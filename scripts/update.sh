@@ -98,6 +98,16 @@ else
     echo -e "${YELLOW}Warning: Source file not found, skipping${NC}"
 fi
 
+# Ensure the per-account whitelist directory exists and stays readable by
+# Exim (mail group) while the panel (admin user) writes its files.
+echo ""
+echo "Repairing per-account whitelist directory..."
+mkdir -p "$PLUGIN_DIR/data/whitelists"
+chown admin:mail "$PLUGIN_DIR/data/whitelists"
+chmod 2750 "$PLUGIN_DIR/data/whitelists"
+find "$PLUGIN_DIR/data/whitelists" -maxdepth 1 -type f -name '*.conf' -exec chown admin:mail {} + -exec chmod 640 {} +
+echo -e "${GREEN}Updated: $PLUGIN_DIR/data/whitelists${NC}"
+
 # Repair logs left unwritable by older logrotate configurations. Exim
 # runs as mail and the panel as admin; preserve all existing contents.
 echo ""

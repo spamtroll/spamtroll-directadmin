@@ -19,6 +19,8 @@ mkdir -p "$BUILD_DIR/$PLUGIN_NAME"
 
 # Copy plugin files
 cp -r "$SCRIPT_DIR/admin" "$BUILD_DIR/$PLUGIN_NAME/"
+cp -r "$SCRIPT_DIR/reseller" "$BUILD_DIR/$PLUGIN_NAME/"
+cp -r "$SCRIPT_DIR/user" "$BUILD_DIR/$PLUGIN_NAME/"
 cp -r "$SCRIPT_DIR/hooks" "$BUILD_DIR/$PLUGIN_NAME/"
 cp -r "$SCRIPT_DIR/scripts" "$BUILD_DIR/$PLUGIN_NAME/"
 cp -r "$SCRIPT_DIR/exim" "$BUILD_DIR/$PLUGIN_NAME/"
@@ -39,6 +41,8 @@ rm -f "$BUILD_DIR/$PLUGIN_NAME/CLAUDE.md"
 chmod +x "$BUILD_DIR/$PLUGIN_NAME/scripts/"*.sh
 chmod +x "$BUILD_DIR/$PLUGIN_NAME/exim/spamtroll-check"
 chmod 755 "$BUILD_DIR/$PLUGIN_NAME/admin/index.html"
+chmod 755 "$BUILD_DIR/$PLUGIN_NAME/reseller/index.html"
+chmod 755 "$BUILD_DIR/$PLUGIN_NAME/user/index.html"
 
 # DirectAdmin extracts directly INTO the plugin directory. A spamtroll/
 # wrapper silently installs a nested copy and leaves the old version and
@@ -50,7 +54,7 @@ else
     TAR_OWNERS=(--owner=0 --group=0)
 fi
 COPYFILE_DISABLE=1 tar "${TAR_OWNERS[@]}" -czvf "$BUILD_DIR/plugin.tar.gz" \
-    admin hooks scripts exim lib images plugin.conf LICENSE README.md CHANGELOG.md \
+    admin reseller user hooks scripts exim lib images plugin.conf LICENSE README.md CHANGELOG.md \
     PRODUCTION-AUDIT-2026-10-11.md
 
 # Move to parent directory

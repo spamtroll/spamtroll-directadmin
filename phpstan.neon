@@ -9,3 +9,5 @@ parameters:
     paths:
         - lib
         - admin
+        - reseller
+        - user

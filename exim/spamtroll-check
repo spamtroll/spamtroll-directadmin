@@ -5,7 +5,8 @@
 # Usage:
 #   spamtroll-check i<ip> s<sender> m<msgid> d<spool_dir> \
 #                   f<b64 From> t<b64 To> u<b64 Subject> n<b64 Message-Id> \
-#                   h<b64 raw header block> b<b64 truncated body>
+#                   h<b64 raw header block> b<b64 truncated body> \
+#                   r<b64 envelope recipients>
 #
 # Every message-derived argument arrives base64-encoded behind a
 # one-letter marker. The marker keeps the argument non-empty (an
@@ -31,6 +32,8 @@ exec 2>/dev/null
 # environment, so nothing an attacker controls can reach them.
 CONFIG_FILE="${SPAMTROLL_CONFIG_FILE:-/usr/local/directadmin/plugins/spamtroll/data/spamtroll.conf}"
 LOG_FILE="${SPAMTROLL_LOG_FILE:-/var/log/spamtroll.log}"
+WHITELIST_DIR="${SPAMTROLL_WHITELIST_DIR:-/usr/local/directadmin/plugins/spamtroll/data/whitelists}"
+DOMAIN_OWNERS_FILE="${SPAMTROLL_DOMAIN_OWNERS:-/etc/virtual/domainowners}"
 TIMEOUT=5
 MAX_CONTENT_SIZE=50000   # 50KB limit for the classified content
 # Ceiling for raw_message. Kept below Linux MAX_ARG_STRLEN (128KB per
@@ -70,6 +73,7 @@ SUBJECT=$(b64arg "${7:-}")
 MESSAGE_ID=$(b64arg "${8:-}")
 RAW_HEADERS=$(b64arg "${9:-}")
 BODY_FALLBACK=$(b64arg "${10:-}")
+RECIPIENTS=$(b64arg "${11:-}")
 
 # Strip characters that would let a sender forge fields in our own log
 # line — the admin panel parses `key="value"` pairs out of it, so an
@@ -137,34 +141,113 @@ if [[ ! "$TIMEOUT" =~ ^[0-9]+$ ]] || (( TIMEOUT < 1 || TIMEOUT > 15 )); then
     TIMEOUT=5
 fi
 
-# Check whitelist (has priority — fail-open)
-if [[ -n "$WHITELIST" && -n "$SENDER_EMAIL" ]]; then
-    SENDER_DOMAIN="${SENDER_EMAIL##*@}"
-    IFS=',' read -ra WL_ENTRIES <<< "$WHITELIST"
-    for entry in "${WL_ENTRIES[@]}"; do
-        entry="${entry## }"
-        entry="${entry%% }"
+# Match a sender address or domain against a comma-separated list.
+# Sets LIST_MATCH to the matched entry on success.
+LIST_MATCH=""
+matches_list() {
+    local sender="${1,,}" domain="${2,,}" list="$3" entry
+    [[ -z "$list" || -z "$sender" ]] && return 1
+    local -a entries=()
+    IFS=',' read -ra entries <<< "$list"
+    for entry in "${entries[@]}"; do
+        entry="${entry#"${entry%%[![:space:]]*}"}"
+        entry="${entry%"${entry##*[![:space:]]}"}"
+        entry="${entry,,}"
         [[ -z "$entry" ]] && continue
-        if [[ "${SENDER_EMAIL,,}" == "${entry,,}" ]] || [[ "${SENDER_DOMAIN,,}" == "${entry,,}" ]] || [[ "@${SENDER_DOMAIN,,}" == "${entry,,}" ]]; then
-            log "info" "from=$(log_safe "$SENDER_EMAIL") ip=$(log_safe "$SENDER_IP") status=safe reason=whitelist match=$(log_safe "$entry")"
-            exit 0
+        if [[ "$sender" == "$entry" || "$domain" == "$entry" || "@$domain" == "$entry" ]]; then
+            LIST_MATCH="$entry"
+            return 0
         fi
     done
+    return 1
+}
+
+# Check server-wide whitelist first (has priority and applies globally).
+SENDER_DOMAIN="${SENDER_EMAIL##*@}"
+if matches_list "$SENDER_EMAIL" "$SENDER_DOMAIN" "$WHITELIST"; then
+    log "info" "from=$(log_safe "$SENDER_EMAIL") ip=$(log_safe "$SENDER_IP") status=safe reason=whitelist scope=global match=$(log_safe "$LIST_MATCH")"
+    exit 0
 fi
 
-# Check blacklist
-if [[ -n "$BLACKLIST" && -n "$SENDER_EMAIL" ]]; then
-    SENDER_DOMAIN="${SENDER_DOMAIN:-${SENDER_EMAIL##*@}}"
-    IFS=',' read -ra BL_ENTRIES <<< "$BLACKLIST"
-    for entry in "${BL_ENTRIES[@]}"; do
-        entry="${entry## }"
-        entry="${entry%% }"
-        [[ -z "$entry" ]] && continue
-        if [[ "${SENDER_EMAIL,,}" == "${entry,,}" ]] || [[ "${SENDER_DOMAIN,,}" == "${entry,,}" ]] || [[ "@${SENDER_DOMAIN,,}" == "${entry,,}" ]]; then
-            log "info" "from=$(log_safe "$SENDER_EMAIL") ip=$(log_safe "$SENDER_IP") status=blocked reason=blacklist match=$(log_safe "$entry")"
-            exit 1
+# Server-wide blacklist wins over per-account whitelists so a hosting
+# user cannot bypass an admin's explicit block.
+if matches_list "$SENDER_EMAIL" "$SENDER_DOMAIN" "$BLACKLIST"; then
+    log "info" "from=$(log_safe "$SENDER_EMAIL") ip=$(log_safe "$SENDER_IP") status=blocked reason=blacklist match=$(log_safe "$LIST_MATCH")"
+    exit 1
+fi
+
+# Per-account whitelist: look up the DirectAdmin owner of every envelope
+# recipient domain in /etc/virtual/domainowners and require the sender to
+# be allowed for all of them. Mixed or unresolved recipients fail safe to
+# scanning. Reseller/account lists themselves are only matched here; the
+# PHP panels enforce who may edit which account file.
+ACCOUNT_WHITELIST_OWNER=""
+ACCOUNT_WHITELIST_MATCH=""
+account_whitelist_allows() {
+    local sender="$1" recipients="$2"
+    [[ -z "$sender" || -z "$recipients" || ! -r "$DOMAIN_OWNERS_FILE" ]] && return 1
+    local -A owners=()
+    local -a recipient_entries=()
+    IFS=',' read -ra recipient_entries <<< "$recipients"
+    local resolved=0 unresolved=0 rec addr domain d u owner line wl matched_owner="" matched_entry=""
+    for rec in "${recipient_entries[@]}"; do
+        addr="${rec//[[:space:]]/}"
+        addr="${addr#<}"
+        addr="${addr%>}"
+        [[ -z "$addr" ]] && continue
+        domain="${addr##*@}"
+        domain="${domain,,}"
+        if [[ -z "$domain" ]]; then
+            unresolved=1
+            continue
+        fi
+        owner=""
+        while IFS=':' read -r d u || [[ -n "$d" ]]; do
+            d="${d//[[:space:]]/}"
+            u="${u//[[:space:]]/}"
+            if [[ "${d,,}" == "$domain" && -n "$u" ]]; then
+                owner="$u"
+                break
+            fi
+        done < "$DOMAIN_OWNERS_FILE"
+        if [[ "$owner" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]]; then
+            owners["$owner"]=1
+            resolved=1
+        else
+            unresolved=1
         fi
     done
+    (( resolved > 0 )) || return 1
+    (( unresolved == 0 )) || return 1
+    local sender_domain="${sender##*@}"
+    for owner in "${!owners[@]}"; do
+        wl=""
+        local wl_file="$WHITELIST_DIR/$owner.conf"
+        if [[ -r "$wl_file" ]]; then
+            while IFS= read -r line || [[ -n "$line" ]]; do
+                line="${line%$'\r'}"
+                if [[ "$line" == WHITELIST=* ]]; then
+                    wl="${line#WHITELIST=}"
+                    wl="${wl#\"}"
+                    wl="${wl%\"}"
+                    break
+                fi
+            done < "$wl_file"
+        fi
+        if ! matches_list "$sender" "$sender_domain" "$wl"; then
+            return 1
+        fi
+        matched_owner="$owner"
+        matched_entry="$LIST_MATCH"
+    done
+    ACCOUNT_WHITELIST_OWNER="$matched_owner"
+    ACCOUNT_WHITELIST_MATCH="$matched_entry"
+    return 0
+}
+
+if account_whitelist_allows "$SENDER_EMAIL" "$RECIPIENTS"; then
+    log "info" "from=$(log_safe "$SENDER_EMAIL") ip=$(log_safe "$SENDER_IP") status=safe reason=whitelist scope=account owner=$(log_safe "$ACCOUNT_WHITELIST_OWNER") match=$(log_safe "$ACCOUNT_WHITELIST_MATCH")"
+    exit 0
 fi
 
 # --- Message body -----------------------------------------------------
