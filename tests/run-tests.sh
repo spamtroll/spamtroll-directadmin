@@ -287,6 +287,12 @@ run_check
 PAYLOAD=$(cat "$CURL_BODY_LOG")
 expect_eq "$(jq -c '.disabled_checks' <<<"$PAYLOAD")" '["rbl","ai"]' "both toggles send both checks"
 
+# Configs written before the trailing newline fix can end on a flag line.
+printf 'ENABLED=true\nAPI_KEY="%s"\nAPI_URL="https://api.spamtroll.io/api/v1"\nDISABLE_AI=true' "$API_KEY_VALUE" > "$SPAMTROLL_CONFIG_FILE"
+run_check
+PAYLOAD=$(cat "$CURL_BODY_LOG")
+expect_eq "$(jq -c '.disabled_checks' <<<"$PAYLOAD")" '["ai"]' "last config line without newline is read"
+
 write_config true "$API_KEY_VALUE" info 5 "" "" false false
 
 echo "== body larger than message_body_visible =="

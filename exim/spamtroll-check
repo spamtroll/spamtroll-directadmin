@@ -95,7 +95,7 @@ log() {
 
 # Load configuration (safe parsing - no source/eval)
 if [[ -f "$CONFIG_FILE" ]]; then
-    while IFS='=' read -r key value; do
+    while IFS='=' read -r key value || [[ -n "$key" ]]; do
         # Skip comments and empty lines
         [[ "$key" =~ ^[[:space:]]*# ]] && continue
         [[ -z "$key" ]] && continue

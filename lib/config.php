@@ -127,6 +127,7 @@ BLACKLIST="{$config['blacklist']}"
 DISABLE_RBL={$disableRbl}
 DISABLE_AI={$disableAi}
 EOF;
+        $content .= "\n";
 
         // Ensure directory exists
         $dir = dirname(self::$configFile);

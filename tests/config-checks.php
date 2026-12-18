@@ -64,6 +64,7 @@ check('other settings preserved', $saved['whitelist'] === 'trusted@example.com' 
 $content = (string)file_get_contents($tmpFile);
 check('file writes DISABLE_RBL=true', strpos($content, "DISABLE_RBL=true\n") !== false);
 check('file writes DISABLE_AI=true', strpos($content, "DISABLE_AI=true") !== false);
+check('config file ends with a newline', substr($content, -1) === "\n");
 
 $api = new SpamtrollAPI('test_api_key_12345678901234567890', 'https://api.example.invalid');
 $checksProp = (new ReflectionClass('SpamtrollAPI'))->getProperty('disabledChecks');
