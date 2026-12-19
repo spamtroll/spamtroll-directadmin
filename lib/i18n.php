@@ -62,11 +62,14 @@ function spamtroll_match_locale(?string $locale): ?string
 
     // LANGUAGE may contain a gettext-style colon-separated preference
     // list (for example "pl_PL:pl:en"); only the first entry matters.
-    $parts = preg_split('/[:;,]/', $locale, -1, PREG_SPLIT_NO_EMPTY);
-    if (!is_array($parts) || $parts === []) {
-        return null;
+    $candidate = $locale;
+    foreach ([':', ';', ','] as $separator) {
+        $pos = strpos($candidate, $separator);
+        if ($pos !== false) {
+            $candidate = substr($candidate, 0, $pos);
+        }
     }
-    $candidate = trim((string)$parts[0]);
+    $candidate = trim($candidate);
     if ($candidate === '') {
         return null;
     }

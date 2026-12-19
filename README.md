@@ -13,6 +13,7 @@ request limits.
 - **AI-powered detection** using RETVec and GPT models
 - **Admin panel** with Dashboard, Settings, Account Whitelists, and Logs tabs
 - **Reseller and user whitelist panels** with per-account sender whitelists
+- **Panel translations** following the logged-in DirectAdmin account language
 - **24h statistics** with a breakdown by sender domain for mail marked as spam
 - **Fail-open design** -- if the API is unreachable, Exim continues its normal checks without a Spamtroll verdict
 - **CSRF and XSS protection** in the admin interface
@@ -55,6 +56,19 @@ tar -xzf "$archive"
 ./scripts/install.sh
 )
 ```
+
+### Panel language
+
+The admin, reseller and user panels follow the language selected for the
+logged-in DirectAdmin account. DirectAdmin passes it to plugin scripts in the
+`LANGUAGE` environment variable, and the plugin ships message catalogs for all
+languages offered by DirectAdmin Evolution: čeština (cs), dansk (da), Deutsch
+(de), español (es), فارسی (fa), français (fr), हिंदी (hi), magyar (hu), italiano
+(it), 日本語 (ja), 한국어 (ko), lietuvių (lt), Nederlands (nl), polski (pl),
+português (Brasil) (pt_BR), slovenčina (sk), slovenščina (sl), svenska (sv),
+ไทย (th), Türkçe (tr), українська (uk) and 中文（繁體中文） (zh_Hant). English is
+the default and the fallback for unknown languages or missing entries. Persian
+uses a right-to-left layout.
 
 ## Configuration
 
@@ -207,6 +221,7 @@ dashboard. Accepted mail with a scan verdict includes an
 php tests/api-error-shapes.php  # the four API error-body shapes
 php tests/config-checks.php     # disable-check defaults and persistence
 php tests/whitelists.php        # per-account storage and role authorization
+php tests/i18n.php              # locale detection, fallbacks and catalog completeness
 ```
 
 `tests/run-tests.sh` stubs `curl`, so it never touches the network and
@@ -371,9 +386,13 @@ during installation or update without removing existing entries.
 |   |-- admin_icon.svg       # Admin menu icon
 |   |-- reseller_icon.svg    # Reseller menu icon
 |   `-- user_icon.svg        # User menu icon
+|-- lang/
+|   |-- en.json              # English source catalog
+|   `-- <locale>.json        # DirectAdmin language catalogs
 |-- lib/
 |   |-- api.php              # API client library
 |   |-- config.php           # Configuration manager
+|   |-- i18n.php             # Locale detection and translation helper
 |   |-- stats.php            # Statistics collector
 |   |-- whitelists.php       # Per-account whitelist store and accounts
 |   `-- whitelist-panel.php  # Reseller/user whitelist panel
