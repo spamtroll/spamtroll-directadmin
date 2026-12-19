@@ -42,11 +42,13 @@ jobs:
           set -euo pipefail
           {
             echo 'files<<EOF'
-            git ls-files | while read -r f; do
+            while IFS= read -r f; do
               [[ -f "$f" ]] || continue
               [[ "$(head -c 2 "$f")" == '#!' ]] || continue
-              head -1 "$f" | grep -qE '(bash|/sh)( |$)' && printf '%s\n' "$f"
-            done
+              if head -1 "$f" | grep -qE '(bash|/sh)( |$)'; then
+                printf '%s\n' "$f"
+              fi
+            done < <(git ls-files)
             echo EOF
           } >> "$GITHUB_OUTPUT"
 
