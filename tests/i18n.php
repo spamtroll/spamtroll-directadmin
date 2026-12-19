@@ -37,6 +37,7 @@ $normalization = [
     'pl_PL.UTF-8' => 'pl',
     'pl-PL' => 'pl',
     'pl_PL:pl:en' => 'pl',
+    'xx:pl:en' => 'pl',
     'pt_BR.UTF-8' => 'pt_BR',
     'pt-BR' => 'pt_BR',
     'zh-Hant' => 'zh_Hant',
@@ -44,7 +45,11 @@ $normalization = [
     'zh-Hant-TW' => 'zh_Hant',
     'zh_TW' => 'zh_Hant',
     'de_DE.UTF-8' => 'de',
+    'es_MX' => 'es',
+    'fr_CA' => 'fr',
     'fr_FR' => 'fr',
+    'en_AU' => 'en',
+    'zh_CN' => 'en',
     'uk_UA' => 'uk',
     'en_US.UTF-8' => 'en',
     'C.UTF-8' => 'en',
@@ -57,18 +62,38 @@ foreach ($normalization as $input => $expected) {
 }
 check('normalize null -> en', spamtroll_normalize_locale(null) === 'en');
 
-// DirectAdmin passes the account language through LANGUAGE.
-$oldLanguage = getenv('LANGUAGE');
+// DirectAdmin passes the account language through LANGUAGE. The server
+// locale (LANG/LC_*) must not override an unknown account language.
+$envVariables = ['LANGUAGE', 'LC_ALL', 'LC_MESSAGES', 'LANG'];
+$oldEnv = [];
+foreach ($envVariables as $variable) {
+    $oldEnv[$variable] = getenv($variable);
+}
+$setEnv = static function (string $variable, ?string $value): void {
+    if ($value === null) {
+        putenv($variable);
+        return;
+    }
+    putenv($variable . '=' . $value);
+};
+putenv('LC_ALL');
+putenv('LC_MESSAGES');
+putenv('LANG=cs_CZ.UTF-8');
 putenv('LANGUAGE=pl_PL.UTF-8');
 check('detect LANGUAGE=pl_PL.UTF-8 -> pl', spamtroll_detect_locale() === 'pl');
 putenv('LANGUAGE=zh-Hant-TW');
 check('detect LANGUAGE=zh-Hant-TW -> zh_Hant', spamtroll_detect_locale() === 'zh_Hant');
+putenv('LANGUAGE=xx:pl:en');
+check('detect LANGUAGE=xx:pl:en -> pl', spamtroll_detect_locale() === 'pl');
 putenv('LANGUAGE=C.UTF-8');
-check('detect unsupported LANGUAGE falls back to en', spamtroll_detect_locale() === 'en');
-if ($oldLanguage === false) {
-    putenv('LANGUAGE');
-} else {
-    putenv('LANGUAGE=' . $oldLanguage);
+check('detect C LANGUAGE ignores server LANG', spamtroll_detect_locale() === 'en');
+putenv('LANGUAGE=xx_YY');
+check('detect unsupported LANGUAGE ignores server LANG', spamtroll_detect_locale() === 'en');
+putenv('LANGUAGE');
+putenv('LANG=pl_PL.UTF-8');
+check('detect missing LANGUAGE ignores server LANG', spamtroll_detect_locale() === 'en');
+foreach ($oldEnv as $variable => $value) {
+    $setEnv($variable, $value === false ? null : $value);
 }
 
 // HTML lang/dir attributes.

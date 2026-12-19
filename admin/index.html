@@ -218,7 +218,8 @@ if ($requestMethod === 'POST') {
                 if ($result['success']) {
                     $status = $result['data']['status'] ?? 'unknown';
                     $score = $result['data']['spam_score'] ?? $result['data']['score'] ?? 'N/A';
-                    $message = spamtroll_t('msg.test_result', ['status' => $status, 'score' => $score]);
+                    $statusText = spamtrollStatusLabel(is_string($status) ? $status : 'unknown');
+                    $message = spamtroll_t('msg.test_result', ['status' => $statusText, 'score' => $score]);
                     $messageType = $status === 'blocked' ? 'error' : 'success';
                 } else {
                     // $result['error'] is always a string now — the API
@@ -1033,7 +1034,7 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
                                     title="<?= htmlspecialchars($entry['subject'] ?? '') ?>"><?= htmlspecialchars($entry['subject'] ?? '') ?></td>
                                 <td>
                                     <span class="status-badge <?= spamtrollStatusClass($entry['status'] ?? '') ?>">
-                                        <?= spamtrollStatusLabel($entry['status'] ?? '') ?>
+                                        <?= spamtroll_h(spamtrollStatusLabel($entry['status'] ?? '')) ?>
                                     </span>
                                 </td>
                                 <td><?= htmlspecialchars((string)($entry['score'] ?? '0')) ?></td>
@@ -1093,7 +1094,7 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
                 <div class="form-group">
                     <label for="api_key"><?= spamtroll_h(spamtroll_t('settings.api_key')) ?></label>
                     <input type="password" id="api_key" name="api_key" value="<?= htmlspecialchars($config['api_key']) ?>" placeholder="<?= spamtroll_h(spamtroll_t('settings.api_key_placeholder')) ?>">
-                    <p class="help"><?= spamtroll_t('settings.api_key_help', ['link' => '<a href="https://spamtroll.io/dashboard" target="_blank">spamtroll.io/dashboard</a>']) ?></p>
+                    <p class="help"><?= str_replace('{link}', '<a href="https://spamtroll.io/dashboard" target="_blank">spamtroll.io/dashboard</a>', spamtroll_h(spamtroll_t('settings.api_key_help'))) ?></p>
                 </div>
 
                 <div class="row">

@@ -10,6 +10,10 @@
 
 require_once __DIR__ . '/../lib/api.php';
 
+// These assertions check the English fallback messages; keep the test
+// independent of the developer's LANGUAGE setting.
+putenv('LANGUAGE=en');
+
 $normalize = (new ReflectionClass('SpamtrollAPI'))->getMethod('normalizeError');
 $normalize->setAccessible(true);
 

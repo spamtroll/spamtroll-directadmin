@@ -61,15 +61,23 @@ function spamtroll_match_locale(?string $locale): ?string
     }
 
     // LANGUAGE may contain a gettext-style colon-separated preference
-    // list (for example "pl_PL:pl:en"); only the first entry matters.
-    $candidate = $locale;
-    foreach ([':', ';', ','] as $separator) {
-        $pos = strpos($candidate, $separator);
-        if ($pos !== false) {
-            $candidate = substr($candidate, 0, $pos);
+    // list (for example "pl_PL:pl:en"); use the first supported entry.
+    $normalized = str_replace([';', ','], ':', $locale);
+    foreach (explode(':', $normalized) as $part) {
+        $matched = spamtroll_match_locale_part($part);
+        if ($matched !== null) {
+            return $matched;
         }
     }
-    $candidate = trim($candidate);
+    return null;
+}
+
+/**
+ * Match one locale token such as pl_PL.UTF-8, pt-BR or zh-Hant-TW.
+ */
+function spamtroll_match_locale_part(string $locale): ?string
+{
+    $candidate = trim($locale);
     if ($candidate === '') {
         return null;
     }
@@ -148,6 +156,21 @@ function spamtroll_match_locale(?string $locale): ?string
         return $aliases[$lower];
     }
 
+    // Accept regional variants of the same language (es_MX -> es,
+    // en_AU -> en). Generic "zh" is intentionally not mapped because
+    // only Traditional Chinese (zh_Hant) is shipped.
+    $base = explode('_', $lower)[0];
+    $baseLanguages = [
+        'en', 'cs', 'da', 'de', 'es', 'fa', 'fr', 'hi', 'hu', 'it',
+        'ja', 'ko', 'lt', 'nl', 'pl', 'sk', 'sl', 'sv', 'th', 'tr', 'uk',
+    ];
+    if (in_array($base, $baseLanguages, true)) {
+        return $base;
+    }
+    if ($base === 'pt') {
+        return 'pt_BR';
+    }
+
     return null;
 }
 
@@ -161,20 +184,19 @@ function spamtroll_normalize_locale(?string $locale): string
 
 /**
  * Detect the panel locale from the DirectAdmin process environment.
+ *
+ * DirectAdmin passes the account language in LANGUAGE. Server-wide
+ * LANG/LC_* values describe the operating system, not the account, so
+ * an unknown or missing LANGUAGE falls back to English instead of
+ * picking up the server locale.
  */
 function spamtroll_detect_locale(): string
 {
-    foreach (['LANGUAGE', 'LC_ALL', 'LC_MESSAGES', 'LANG'] as $variable) {
-        $value = getenv($variable);
-        if (!is_string($value) || trim($value) === '') {
-            continue;
-        }
-        $matched = spamtroll_match_locale($value);
-        if ($matched !== null) {
-            return $matched;
-        }
+    $value = getenv('LANGUAGE');
+    if (!is_string($value) || trim($value) === '') {
+        return SPAMTROLL_DEFAULT_LOCALE;
     }
-    return SPAMTROLL_DEFAULT_LOCALE;
+    return spamtroll_match_locale($value) ?? SPAMTROLL_DEFAULT_LOCALE;
 }
 
 /**
