@@ -290,6 +290,12 @@ jobs:
             echo "  ok  ${entry}"
           done
           for entry in \
+            cs da de es fa fr hi hu it ja ko lt nl pl pt_BR sk sl sv th tr uk zh_Hant
+          do
+            tar -tzf plugin.tar.gz "lang/${entry}.json" > /dev/null
+            echo "  ok  lang/${entry}.json"
+          done
+          for entry in \
             exim/spamtroll-check \
             scripts/install.sh \
             scripts/uninstall.sh \

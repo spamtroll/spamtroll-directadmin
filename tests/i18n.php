@@ -100,6 +100,15 @@ sort($enKeys);
 
 $locales = spamtroll_available_locales();
 check('English is the first/default locale', ($locales[0] ?? null) === 'en');
+$catalogFiles = glob($langDir . '/*.json');
+$catalogLocales = [];
+foreach (is_array($catalogFiles) ? $catalogFiles : [] as $path) {
+    $catalogLocales[] = basename($path, '.json');
+}
+sort($catalogLocales);
+$expectedLocales = $locales;
+sort($expectedLocales);
+check('lang directory has exactly the supported catalogs', $catalogLocales === $expectedLocales, implode(',', $catalogLocales));
 foreach ($locales as $locale) {
     $path = $langDir . '/' . $locale . '.json';
     check("{$locale}.json exists", is_readable($path));
