@@ -93,7 +93,7 @@ class SpamtrollAPI
         if (empty($this->apiKey)) {
             return [
                 'success' => false,
-                'error' => 'API key not configured',
+                'error' => spamtroll_t('err.api_key_not_configured'),
             ];
         }
 
@@ -152,7 +152,7 @@ class SpamtrollAPI
                 'success' => false,
                 'code' => 0,
                 'data' => null,
-                'error' => 'Connection failed: ' . $curlError,
+                'error' => spamtroll_t('err.connection_failed', ['error' => $curlError]),
                 'error_code' => null,
                 'usage' => null,
                 'retry_after' => null,
@@ -244,24 +244,24 @@ class SpamtrollAPI
     {
         switch ($httpCode) {
             case 400:
-                return 'The API rejected the request (400). Check the API key is not being sent in the URL.';
+                return spamtroll_t('err.api_400');
             case 401:
-                return 'API key not recognised (401).';
+                return spamtroll_t('err.api_401');
             case 402:
-                return 'Scan quota exhausted (402). See https://spamtroll.io/faq#limits.';
+                return spamtroll_t('err.api_402');
             case 403:
-                return 'Access refused (403) — the account is blocked or the platform is disabled.';
+                return spamtroll_t('err.api_403');
             case 404:
-                return 'Endpoint not found (404).';
+                return spamtroll_t('err.api_404');
             case 422:
-                return 'The API rejected the request payload (422).';
+                return spamtroll_t('err.api_422');
             case 429:
-                return 'Rate limited (429) — too many requests for this API key.';
+                return spamtroll_t('err.api_429');
             default:
                 if ($httpCode >= 500) {
-                    return "Spamtroll API error (HTTP {$httpCode}).";
+                    return spamtroll_t('err.api_5xx', ['code' => $httpCode]);
                 }
-                return "Unexpected response from the API (HTTP {$httpCode}).";
+                return spamtroll_t('err.api_unexpected', ['code' => $httpCode]);
         }
     }
 

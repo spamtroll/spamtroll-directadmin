@@ -51,7 +51,7 @@ function spamtroll_whitelist_handle_post(
     }
     if (!$accounts->canEdit($level, $actor, $target)) {
         return [
-            'message' => 'You do not have access to edit that account whitelist.',
+            'message' => spamtroll_t('panel.no_access_edit'),
             'messageType' => 'error',
         ];
     }
@@ -60,18 +60,18 @@ function spamtroll_whitelist_handle_post(
         $list = trim((string)($post['whitelist'] ?? ''));
         if (!SpamtrollConfig::validateList($list)) {
             return [
-                'message' => 'Invalid whitelist format. Use comma-separated emails or domains.',
+                'message' => spamtroll_t('msg.invalid_whitelist'),
                 'messageType' => 'error',
             ];
         }
         if ($store->save($target, $list)) {
             return [
-                'message' => 'Whitelist saved for ' . $target . '.',
+                'message' => spamtroll_t('msg.whitelist_saved_for', ['account' => $target]),
                 'messageType' => 'success',
             ];
         }
         return [
-            'message' => 'Failed to save whitelist. Check data directory permissions.',
+            'message' => spamtroll_t('err.save_whitelist_data_permissions'),
             'messageType' => 'error',
         ];
     }
@@ -84,17 +84,9 @@ function spamtroll_whitelist_handle_post(
         ];
     }
     return [
-        'message' => (string)($result['error'] ?? 'Failed to add whitelist entry.'),
+        'message' => (string)($result['error'] ?? spamtroll_t('msg.failed_add_whitelist')),
         'messageType' => 'error',
     ];
-}
-
-/**
- * HTML escape helper for the standalone panels.
- */
-function spamtroll_h(string $value): string
-{
-    return htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
 }
 
 function spamtroll_render_whitelist_panel(string $level, string $actor): void
@@ -122,13 +114,13 @@ function spamtroll_render_whitelist_panel(string $level, string $actor): void
 
     if (!$actorAuthorized) {
         http_response_code(403);
-        echo '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Spamtroll Anti-Spam</title></head><body style="font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,sans-serif;padding:24px;"><h1>Spamtroll Anti-Spam</h1><p>You do not have access to this whitelist panel.</p></body></html>';
+        echo '<!DOCTYPE html><html lang="' . spamtroll_h(spamtroll_html_lang()) . '" dir="' . spamtroll_h(spamtroll_html_dir()) . '"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>' . spamtroll_h(spamtroll_t('common.brand')) . '</title></head><body style="font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,sans-serif;padding:24px;"><h1>' . spamtroll_h(spamtroll_t('common.brand')) . '</h1><p>' . spamtroll_h(spamtroll_t('panel.no_access')) . '</p></body></html>';
         return;
     }
 
     $editable = $accounts->editableBy($level, $actor);
     if (!$accounts->canEdit($level, $actor, $target)) {
-        $message = 'You do not have access to that account whitelist.';
+        $message = spamtroll_t('panel.no_access_account');
         $messageType = 'error';
         $target = $actor;
     }
@@ -139,11 +131,11 @@ function spamtroll_render_whitelist_panel(string $level, string $actor): void
     $managed = $level === 'reseller' ? $accounts->managedByReseller($actor) : [];
     ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="<?= spamtroll_h(spamtroll_html_lang()) ?>" dir="<?= spamtroll_h(spamtroll_html_dir()) ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Spamtroll Anti-Spam - Whitelist</title>
+    <title><?= spamtroll_h(spamtroll_t('panel.title')) ?></title>
     <style>
         :root {
             --primary: #2563eb;
@@ -208,7 +200,7 @@ function spamtroll_render_whitelist_panel(string $level, string $actor): void
         .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
         .alert-warning { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
         table { width: 100%; border-collapse: collapse; }
-        th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--gray-200); }
+        th, td { padding: 10px 12px; text-align: start; border-bottom: 1px solid var(--gray-200); }
         th { font-weight: 600; color: var(--gray-600); font-size: 12px; text-transform: uppercase; }
         .account-link { color: var(--primary); text-decoration: none; }
         .account-link:hover { text-decoration: underline; }
@@ -240,9 +232,9 @@ function spamtroll_render_whitelist_panel(string $level, string $actor): void
                 <circle cx="16" cy="16" r="15" fill="#2563eb"/>
                 <path d="M10 16l4 4 8-8" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
-            Spamtroll Anti-Spam
+            <?= spamtroll_h(spamtroll_t('common.brand')) ?>
         </h1>
-        <span class="badge"><?= spamtroll_h($level === 'reseller' ? 'Reseller whitelist' : 'Account whitelist') ?></span>
+        <span class="badge"><?= spamtroll_h(spamtroll_t($level === 'reseller' ? 'panel.reseller_badge' : 'panel.account_badge')) ?></span>
     </div>
 
     <?php if ($message !== ''): ?>
@@ -253,29 +245,34 @@ function spamtroll_render_whitelist_panel(string $level, string $actor): void
 
     <?php if ($level === 'reseller'): ?>
     <div class="card">
-        <h2>Managed accounts</h2>
-        <p class="muted" style="margin-bottom: 12px;">Choose your account or a user created under your reseller account.</p>
+        <h2><?= spamtroll_h(spamtroll_t('panel.managed_accounts')) ?></h2>
+        <p class="muted" style="margin-bottom: 12px;"><?= spamtroll_h(spamtroll_t('panel.managed_help')) ?></p>
         <table>
             <thead>
-                <tr><th>Account</th><th>Type</th><th>Domains</th><th></th></tr>
+                <tr>
+                    <th><?= spamtroll_h(spamtroll_t('whitelists.col_account')) ?></th>
+                    <th><?= spamtroll_h(spamtroll_t('whitelists.col_type')) ?></th>
+                    <th><?= spamtroll_h(spamtroll_t('whitelists.col_domains')) ?></th>
+                    <th></th>
+                </tr>
             </thead>
             <tbody>
                 <tr>
                     <td><?= spamtroll_h($actor) ?></td>
-                    <td>Reseller (your account)</td>
+                    <td><?= spamtroll_h(spamtroll_t('panel.reseller_self')) ?></td>
                     <td><?= spamtroll_h(implode(', ', $accounts->get($actor)['domains'] ?? [])) ?></td>
-                    <td><a class="account-link" href="?account=<?= rawurlencode($actor) ?>">Edit whitelist</a></td>
+                    <td><a class="account-link" href="?account=<?= rawurlencode($actor) ?>"><?= spamtroll_h(spamtroll_t('panel.edit_whitelist')) ?></a></td>
                 </tr>
                 <?php foreach ($managed as $info): ?>
                 <tr>
                     <td><?= spamtroll_h($info['username']) ?></td>
-                    <td>User</td>
+                    <td><?= spamtroll_h(spamtroll_t('account_type.user')) ?></td>
                     <td><?= spamtroll_h(implode(', ', $info['domains'])) ?></td>
-                    <td><a class="account-link" href="?account=<?= rawurlencode($info['username']) ?>">Edit whitelist</a></td>
+                    <td><a class="account-link" href="?account=<?= rawurlencode($info['username']) ?>"><?= spamtroll_h(spamtroll_t('panel.edit_whitelist')) ?></a></td>
                 </tr>
                 <?php endforeach; ?>
                 <?php if (empty($managed)): ?>
-                <tr><td colspan="4" class="muted" style="text-align:center;">No users under this reseller account.</td></tr>
+                <tr><td colspan="4" class="muted" style="text-align:center;"><?= spamtroll_h(spamtroll_t('panel.no_users')) ?></td></tr>
                 <?php endif; ?>
             </tbody>
         </table>
@@ -283,42 +280,42 @@ function spamtroll_render_whitelist_panel(string $level, string $actor): void
     <?php endif; ?>
 
     <div class="card">
-        <h2>Whitelist for <?= spamtroll_h($target) ?></h2>
+        <h2><?= spamtroll_h(spamtroll_t('whitelists.for_account', ['account' => $target])) ?></h2>
         <p class="muted" style="margin-bottom: 16px;">
-            Messages from addresses or domains on this list skip Spamtroll scanning for mail delivered to this account's domains.
+            <?= spamtroll_h(spamtroll_t('panel.whitelist_description')) ?>
             <?php if (!empty($targetDomains)): ?>
-                Domains: <?= spamtroll_h(implode(', ', $targetDomains)) ?>.
+                <?= spamtroll_h(spamtroll_t('panel.domains_assigned', ['domains' => implode(', ', $targetDomains)])) ?>
             <?php else: ?>
-                This account has no domains assigned; the list will apply if domains are added later.
+                <?= spamtroll_h(spamtroll_t('panel.no_domains')) ?>
             <?php endif; ?>
-            The server-wide admin whitelist and blacklist still take precedence.
+            <?= spamtroll_h(spamtroll_t('panel.precedence')) ?>
         </p>
 
         <form method="post" action="?action=account_whitelist_save">
             <input type="hidden" name="account" value="<?= spamtroll_h($target) ?>">
             <div class="form-group">
-                <label for="whitelist">Whitelisted emails or domains</label>
+                <label for="whitelist"><?= spamtroll_h(spamtroll_t('whitelists.list_label')) ?></label>
                 <textarea id="whitelist" name="whitelist" rows="4" placeholder="trusted@example.com, example.org"><?= spamtroll_h($currentWhitelist) ?></textarea>
-                <p class="help">Separate entries with commas. Use an email address, domain (example.org) or @domain (@example.org).</p>
+                <p class="help"><?= spamtroll_h(spamtroll_t('panel.list_help')) ?></p>
             </div>
-            <button type="submit" class="btn btn-primary">Save Whitelist</button>
+            <button type="submit" class="btn btn-primary"><?= spamtroll_h(spamtroll_t('panel.save')) ?></button>
         </form>
     </div>
 
     <div class="card">
-        <h2>Quick add</h2>
+        <h2><?= spamtroll_h(spamtroll_t('panel.quick_add')) ?></h2>
         <form method="post" action="?action=account_whitelist_add" class="quick-form">
             <input type="hidden" name="account" value="<?= spamtroll_h($target) ?>">
             <div class="form-group">
-                <label for="whitelist_entry">Add email or domain to whitelist</label>
-                <input type="text" id="whitelist_entry" name="whitelist_entry" placeholder="trusted@example.com or example.org">
+                <label for="whitelist_entry"><?= spamtroll_h(spamtroll_t('panel.quick_add_label')) ?></label>
+                <input type="text" id="whitelist_entry" name="whitelist_entry" placeholder="<?= spamtroll_h(spamtroll_t('common.whitelist_placeholder')) ?>">
             </div>
-            <button type="submit" class="btn btn-primary">Add to Whitelist</button>
+            <button type="submit" class="btn btn-primary"><?= spamtroll_h(spamtroll_t('dashboard.add_to_whitelist')) ?></button>
         </form>
     </div>
 
     <div class="muted" style="text-align: center; margin-top: 24px; font-size: 12px;">
-        Spamtroll Anti-Spam &middot; <a href="https://spamtroll.io" target="_blank" rel="noopener">spamtroll.io</a>
+        <?= spamtroll_h(spamtroll_t('common.brand')) ?> &middot; <a href="https://spamtroll.io" target="_blank" rel="noopener">spamtroll.io</a>
     </div>
 </div>
 </body>

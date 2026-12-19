@@ -29,7 +29,7 @@ with tarfile.open(sys.argv[1]) as archive:
         assert not Path(member.name).is_absolute() and '..' not in parts
         assert parts[0] not in {'spamtroll', 'data', 'tests', '.github', '.git'}
         assert member.uid == member.gid == 0, 'archive ownership must be root'
-    for name in ['plugin.conf', 'scripts/update.sh', 'LICENSE', 'README.md', 'CHANGELOG.md']:
+    for name in ['plugin.conf', 'scripts/update.sh', 'LICENSE', 'README.md', 'CHANGELOG.md', 'lib/i18n.php', 'lang/en.json']:
         assert archive.getmember(name).isfile(), name
 assert stat.S_IMODE(Path(sys.argv[2]).stat().st_mode) == 0o750
 assert stat.S_IMODE(Path(sys.argv[2], 'cache').stat().st_mode) == 0o750

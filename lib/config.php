@@ -6,6 +6,8 @@
  * Used by both the DirectAdmin admin panel and the Exim check script.
  */
 
+require_once __DIR__ . '/i18n.php';
+
 class SpamtrollConfig
 {
     private static $configFile = '/usr/local/directadmin/plugins/spamtroll/data/spamtroll.conf';
@@ -159,7 +161,7 @@ EOF;
         if (empty($config['api_key'])) {
             return [
                 'success' => false,
-                'error' => 'API key not configured',
+                'error' => spamtroll_t('err.api_key_not_configured'),
             ];
         }
 
@@ -200,30 +202,30 @@ EOF;
         if (!empty($curlError)) {
             return [
                 'success' => false,
-                'error' => 'Connection failed: ' . $curlError,
+                'error' => spamtroll_t('err.connection_failed', ['error' => $curlError]),
             ];
         }
 
         if ($httpCode === 200) {
             return [
                 'success' => true,
-                'message' => 'Connection successful',
+                'message' => spamtroll_t('config.connection_successful'),
                 'data' => json_decode($response, true),
             ];
         } elseif ($httpCode === 401) {
             return [
                 'success' => false,
-                'error' => 'Invalid API key',
+                'error' => spamtroll_t('err.invalid_api_key'),
             ];
         } elseif ($httpCode === 403) {
             return [
                 'success' => false,
-                'error' => 'API key not authorized',
+                'error' => spamtroll_t('err.api_key_not_authorized'),
             ];
         } else {
             return [
                 'success' => false,
-                'error' => "API returned HTTP {$httpCode}",
+                'error' => spamtroll_t('err.api_http', ['code' => $httpCode]),
                 'response' => $response,
             ];
         }
@@ -288,7 +290,7 @@ EOF;
                 'success' => false,
                 'already' => false,
                 'message' => '',
-                'error' => 'Please enter an email address or domain.',
+                'error' => spamtroll_t('err.enter_email_or_domain'),
             ];
         }
 
@@ -297,7 +299,7 @@ EOF;
                 'success' => false,
                 'already' => false,
                 'message' => '',
-                'error' => 'Add one email address or domain at a time.',
+                'error' => spamtroll_t('err.one_at_a_time'),
             ];
         }
 
@@ -306,7 +308,7 @@ EOF;
                 'success' => false,
                 'already' => false,
                 'message' => '',
-                'error' => 'Invalid email or domain format.',
+                'error' => spamtroll_t('err.invalid_email_or_domain'),
             ];
         }
 
@@ -323,7 +325,7 @@ EOF;
                 return [
                     'success' => true,
                     'already' => true,
-                    'message' => $entry . ' is already in the whitelist.',
+                    'message' => spamtroll_t('msg.already_in_whitelist', ['entry' => $entry]),
                 ];
             }
         }
@@ -336,14 +338,14 @@ EOF;
                 'success' => false,
                 'already' => false,
                 'message' => '',
-                'error' => 'Failed to save whitelist. Check configuration file permissions.',
+                'error' => spamtroll_t('err.save_whitelist_config_permissions'),
             ];
         }
 
         return [
             'success' => true,
             'already' => false,
-            'message' => 'Added ' . $entry . ' to the whitelist.',
+            'message' => spamtroll_t('msg.added_to_whitelist', ['entry' => $entry]),
         ];
     }
 

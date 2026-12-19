@@ -25,6 +25,7 @@ cp -r "$SCRIPT_DIR/hooks" "$BUILD_DIR/$PLUGIN_NAME/"
 cp -r "$SCRIPT_DIR/scripts" "$BUILD_DIR/$PLUGIN_NAME/"
 cp -r "$SCRIPT_DIR/exim" "$BUILD_DIR/$PLUGIN_NAME/"
 cp -r "$SCRIPT_DIR/lib" "$BUILD_DIR/$PLUGIN_NAME/"
+cp -r "$SCRIPT_DIR/lang" "$BUILD_DIR/$PLUGIN_NAME/"
 cp -r "$SCRIPT_DIR/images" "$BUILD_DIR/$PLUGIN_NAME/"
 cp "$SCRIPT_DIR/plugin.conf" "$BUILD_DIR/$PLUGIN_NAME/"
 cp "$SCRIPT_DIR/LICENSE" "$SCRIPT_DIR/README.md" "$SCRIPT_DIR/CHANGELOG.md" "$BUILD_DIR/$PLUGIN_NAME/"
@@ -54,7 +55,7 @@ else
     TAR_OWNERS=(--owner=0 --group=0)
 fi
 COPYFILE_DISABLE=1 tar "${TAR_OWNERS[@]}" -czvf "$BUILD_DIR/plugin.tar.gz" \
-    admin reseller user hooks scripts exim lib images plugin.conf LICENSE README.md CHANGELOG.md \
+    admin reseller user hooks scripts exim lib lang images plugin.conf LICENSE README.md CHANGELOG.md \
     PRODUCTION-AUDIT-2026-10-11.md
 
 # Move to parent directory

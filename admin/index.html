@@ -83,7 +83,10 @@ const SPAMTROLL_STATUS_CLASSES = [
 function spamtrollStatusLabel($status): string
 {
     $status = is_string($status) ? strtolower($status) : '';
-    return isset(SPAMTROLL_STATUS_CLASSES[$status]) ? strtoupper($status) : 'UNKNOWN';
+    if (!isset(SPAMTROLL_STATUS_CLASSES[$status])) {
+        return spamtroll_t('status.unknown');
+    }
+    return spamtroll_t('status.' . $status);
 }
 
 function spamtrollStatusClass($status): string
@@ -129,29 +132,29 @@ if ($requestMethod === 'POST') {
 
             // Validate API key format if provided
             if (!empty($newConfig['api_key']) && !SpamtrollConfig::validateApiKey($newConfig['api_key'])) {
-                $message = 'Invalid API key format. Must be at least 20 alphanumeric characters.';
+                $message = spamtroll_t('msg.invalid_api_key');
                 $messageType = 'error';
                 break;
             }
 
             if (!SpamtrollConfig::validateList($newConfig['whitelist'])) {
-                $message = 'Invalid whitelist format. Use comma-separated emails or domains.';
+                $message = spamtroll_t('msg.invalid_whitelist');
                 $messageType = 'error';
                 break;
             }
 
             if (!SpamtrollConfig::validateList($newConfig['blacklist'])) {
-                $message = 'Invalid blacklist format. Use comma-separated emails or domains.';
+                $message = spamtroll_t('msg.invalid_blacklist');
                 $messageType = 'error';
                 break;
             }
 
             if (SpamtrollConfig::save($newConfig)) {
                 $config = $newConfig;
-                $message = 'Configuration saved successfully.';
+                $message = spamtroll_t('msg.config_saved');
                 $messageType = 'success';
             } else {
-                $message = 'Failed to save configuration. Check file permissions.';
+                $message = spamtroll_t('msg.config_save_failed');
                 $messageType = 'error';
             }
             break;
@@ -188,7 +191,7 @@ if ($requestMethod === 'POST') {
         case 'test':
             $result = SpamtrollConfig::testConnection();
             if ($result['success']) {
-                $message = 'Connection successful! API is reachable.';
+                $message = spamtroll_t('msg.connection_success');
                 $messageType = 'success';
                 // Fetch API usage info
                 $api = new SpamtrollAPI();
@@ -197,7 +200,9 @@ if ($requestMethod === 'POST') {
                     $apiUsage = $usageResult['data'];
                 }
             } else {
-                $message = 'Connection failed: ' . ($result['error'] ?? 'Unknown error');
+                $message = spamtroll_t('msg.connection_failed', [
+                    'error' => $result['error'] ?? spamtroll_t('msg.unknown_error'),
+                ]);
                 $messageType = 'error';
             }
             break;
@@ -205,7 +210,7 @@ if ($requestMethod === 'POST') {
         case 'test_email':
             $testContent = trim($_POST['test_content'] ?? '');
             if ($testContent === '') {
-                $message = 'Please enter some content to test.';
+                $message = spamtroll_t('msg.test_content_empty');
                 $messageType = 'error';
             } else {
                 $api = new SpamtrollAPI();
@@ -213,24 +218,25 @@ if ($requestMethod === 'POST') {
                 if ($result['success']) {
                     $status = $result['data']['status'] ?? 'unknown';
                     $score = $result['data']['spam_score'] ?? $result['data']['score'] ?? 'N/A';
-                    $message = "Test result: {$status} (score: {$score})";
+                    $message = spamtroll_t('msg.test_result', ['status' => $status, 'score' => $score]);
                     $messageType = $status === 'blocked' ? 'error' : 'success';
                 } else {
                     // $result['error'] is always a string now — the API
                     // has four different error-body shapes and two of
                     // them put a boolean in `error`, which used to be
                     // concatenated here as "Test failed: 1".
-                    $message = 'Test failed: ' . ($result['error'] ?? 'Unknown error');
+                    $message = spamtroll_t('msg.test_failed', [
+                        'error' => $result['error'] ?? spamtroll_t('msg.unknown_error'),
+                    ]);
                     if (!empty($result['usage']['limit'])) {
-                        $message .= sprintf(
-                            ' (%s of %s scans used on the %s plan)',
-                            $result['usage']['current'] ?? '?',
-                            $result['usage']['limit'],
-                            $result['usage']['plan'] ?? '?'
-                        );
+                        $message .= spamtroll_t('msg.usage_suffix', [
+                            'current' => $result['usage']['current'] ?? '?',
+                            'limit' => $result['usage']['limit'],
+                            'plan' => $result['usage']['plan'] ?? '?',
+                        ]);
                     }
                     if (!empty($result['retry_after'])) {
-                        $message .= ' Retry after ' . $result['retry_after'] . 's.';
+                        $message .= spamtroll_t('msg.retry_after', ['seconds' => $result['retry_after']]);
                     }
                     $messageType = 'error';
                 }
@@ -247,7 +253,7 @@ if ($action === 'whitelist_add') {
 
 if ($action === 'whitelists' && $selectedWhitelistAccount !== ''
     && !$accounts->canEdit('admin', $actorAccount, $selectedWhitelistAccount)) {
-    $message = 'Invalid account selected.';
+    $message = spamtroll_t('msg.invalid_account_selected');
     $messageType = 'error';
     $selectedWhitelistAccount = '';
 }
@@ -279,20 +285,20 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
     $out = fopen('php://output', 'w');
 
     // Summary
-    fputcsv($out, ['Spamtroll Statistics Export', date('Y-m-d H:i:s')]);
+    fputcsv($out, [spamtroll_t('csv.title'), date('Y-m-d H:i:s')]);
     fputcsv($out, []);
-    fputcsv($out, ['Summary']);
-    fputcsv($out, ['Total', $stats['total'] ?? 0]);
-    fputcsv($out, ['Blocked', $stats['blocked'] ?? 0]);
-    fputcsv($out, ['Safe', $stats['safe'] ?? 0]);
-    fputcsv($out, ['Last 24h Total', $stats['last_24h']['total'] ?? 0]);
-    fputcsv($out, ['Last 24h Blocked', $stats['last_24h']['blocked'] ?? 0]);
-    fputcsv($out, ['Last 24h Safe', $stats['last_24h']['safe'] ?? 0]);
+    fputcsv($out, [spamtroll_t('csv.summary')]);
+    fputcsv($out, [spamtroll_t('csv.total'), $stats['total'] ?? 0]);
+    fputcsv($out, [spamtroll_t('csv.blocked'), $stats['blocked'] ?? 0]);
+    fputcsv($out, [spamtroll_t('csv.safe'), $stats['safe'] ?? 0]);
+    fputcsv($out, [spamtroll_t('csv.last_24h_total'), $stats['last_24h']['total'] ?? 0]);
+    fputcsv($out, [spamtroll_t('csv.last_24h_blocked'), $stats['last_24h']['blocked'] ?? 0]);
+    fputcsv($out, [spamtroll_t('csv.last_24h_safe'), $stats['last_24h']['safe'] ?? 0]);
     fputcsv($out, []);
 
     // Hourly breakdown
-    fputcsv($out, ['Hourly Breakdown (24h)']);
-    fputcsv($out, ['Hour', 'Safe', 'Blocked']);
+    fputcsv($out, [spamtroll_t('csv.hourly')]);
+    fputcsv($out, [spamtroll_t('csv.hour'), spamtroll_t('csv.safe'), spamtroll_t('csv.blocked')]);
     for ($h = 0; $h < 24; $h++) {
         $key = sprintf('%02d:00', $h);
         $safe = $stats['by_hour'][$key]['safe'] ?? 0;
@@ -302,16 +308,16 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
     fputcsv($out, []);
 
     // Top blocked domains
-    fputcsv($out, ['Top Blocked Domains']);
-    fputcsv($out, ['Domain', 'Count']);
+    fputcsv($out, [spamtroll_t('csv.top_blocked')]);
+    fputcsv($out, [spamtroll_t('csv.domain'), spamtroll_t('csv.count')]);
     foreach ($stats['top_blocked_domains'] ?? [] as $domain => $count) {
         fputcsv($out, [$domain, $count]);
     }
     fputcsv($out, []);
 
     // Recent entries
-    fputcsv($out, ['Recent Entries']);
-    fputcsv($out, ['Timestamp', 'From', 'IP', 'Status', 'Score']);
+    fputcsv($out, [spamtroll_t('csv.recent')]);
+    fputcsv($out, [spamtroll_t('csv.timestamp'), spamtroll_t('csv.from'), spamtroll_t('csv.ip'), spamtroll_t('csv.status'), spamtroll_t('csv.score')]);
     foreach ($stats['last_entries'] ?? [] as $entry) {
         fputcsv($out, [
             $entry['timestamp'],
@@ -329,11 +335,11 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
 // Output HTML
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="<?= spamtroll_h(spamtroll_html_lang()) ?>" dir="<?= spamtroll_h(spamtroll_html_dir()) ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Spamtroll Anti-Spam</title>
+    <title><?= spamtroll_h(spamtroll_t('common.brand')) ?></title>
     <style>
         :root {
             --primary: #2563eb;
@@ -630,7 +636,7 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
 
         th, td {
             padding: 12px;
-            text-align: left;
+            text-align: start;
             border-bottom: 1px solid var(--gray-200);
         }
 
@@ -858,13 +864,13 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
                     <circle cx="16" cy="16" r="15" fill="#2563eb"/>
                     <path d="M10 16l4 4 8-8" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
-                Spamtroll Anti-Spam
+                <?= spamtroll_h(spamtroll_t('common.brand')) ?>
             </h1>
             <nav class="nav">
-                <a href="?action=dashboard" class="<?= $action === 'dashboard' ? 'active' : '' ?>">Dashboard</a>
-                <a href="?action=settings" class="<?= $action === 'settings' ? 'active' : '' ?>">Settings</a>
-                <a href="?action=whitelists" class="<?= $action === 'whitelists' ? 'active' : '' ?>">Account Whitelists</a>
-                <a href="?action=logs" class="<?= $action === 'logs' ? 'active' : '' ?>">Logs</a>
+                <a href="?action=dashboard" class="<?= $action === 'dashboard' ? 'active' : '' ?>"><?= spamtroll_h(spamtroll_t('nav.dashboard')) ?></a>
+                <a href="?action=settings" class="<?= $action === 'settings' ? 'active' : '' ?>"><?= spamtroll_h(spamtroll_t('nav.settings')) ?></a>
+                <a href="?action=whitelists" class="<?= $action === 'whitelists' ? 'active' : '' ?>"><?= spamtroll_h(spamtroll_t('nav.whitelists')) ?></a>
+                <a href="?action=logs" class="<?= $action === 'logs' ? 'active' : '' ?>"><?= spamtroll_h(spamtroll_t('nav.logs')) ?></a>
             </nav>
         </div>
 
@@ -902,58 +908,62 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
         if ($quotaSkipCount > 0):
         ?>
         <div class="alert alert-warning" style="margin-bottom: 16px;">
-            <strong><?= (int)$quotaSkipCount ?> message<?= $quotaSkipCount === 1 ? '' : 's' ?> were not scanned in the last 7 days</strong> —
-            your Spamtroll scan quota was exhausted, so they were allowed through unscanned (fail-open). The most recent skip was at <?= htmlspecialchars($quotaSkipLast) ?>.
+            <?php
+            $quotaKey = $quotaSkipCount === 1 ? 'quota.skipped_one' : 'quota.skipped_many';
+            $quotaHeadline = spamtroll_t($quotaKey, ['count' => (int)$quotaSkipCount]);
+            ?>
+            <strong><?= spamtroll_h($quotaHeadline) ?></strong> —
+            <?= spamtroll_h(spamtroll_t('quota.detail', ['time' => $quotaSkipLast])) ?>
             <br />
-            <a href="https://spamtroll.io/faq#limits" target="_blank" rel="noopener" class="btn btn-primary" style="margin-top: 8px; display: inline-block;">View scan limits →</a>
+            <a href="https://spamtroll.io/faq#limits" target="_blank" rel="noopener" class="btn btn-primary" style="margin-top: 8px; display: inline-block;"><?= spamtroll_h(spamtroll_t('quota.view_limits')) ?></a>
         </div>
         <?php endif; ?>
 
         <?php if ($action === 'dashboard'): ?>
         <!-- Dashboard -->
         <div style="display: flex; justify-content: flex-end; margin-bottom: 12px;">
-            <a href="?action=export&format=csv" class="btn btn-secondary">Export CSV</a>
+            <a href="?action=export&format=csv" class="btn btn-secondary"><?= spamtroll_h(spamtroll_t('dashboard.export_csv')) ?></a>
         </div>
         <div class="stats-grid">
             <div class="stat-card total">
-                <div class="label">Total Emails (24h)</div>
+                <div class="label"><?= spamtroll_h(spamtroll_t('dashboard.total_24h')) ?></div>
                 <div class="value"><?= number_format($stats['last_24h']['total'] ?? 0) ?></div>
             </div>
             <div class="stat-card blocked">
-                <div class="label">Blocked (24h)</div>
+                <div class="label"><?= spamtroll_h(spamtroll_t('dashboard.blocked_24h')) ?></div>
                 <div class="value"><?= number_format($stats['last_24h']['blocked'] ?? 0) ?></div>
             </div>
             <div class="stat-card safe">
-                <div class="label">Safe (24h)</div>
+                <div class="label"><?= spamtroll_h(spamtroll_t('dashboard.safe_24h')) ?></div>
                 <div class="value"><?= number_format($stats['last_24h']['safe'] ?? 0) ?></div>
             </div>
             <div class="stat-card">
-                <div class="label">Status</div>
+                <div class="label"><?= spamtroll_h(spamtroll_t('dashboard.status')) ?></div>
                 <div class="value">
                     <?php if ($config['enabled']): ?>
-                    <span class="status-badge status-enabled">ACTIVE</span>
+                    <span class="status-badge status-enabled"><?= spamtroll_h(spamtroll_t('status.active')) ?></span>
                     <?php else: ?>
-                    <span class="status-badge status-disabled">DISABLED</span>
+                    <span class="status-badge status-disabled"><?= spamtroll_h(spamtroll_t('status.disabled')) ?></span>
                     <?php endif; ?>
                 </div>
             </div>
         </div>
 
         <div class="card">
-            <h2>Global Whitelist</h2>
+            <h2><?= spamtroll_h(spamtroll_t('dashboard.global_whitelist')) ?></h2>
             <form method="post" action="?action=whitelist_add" class="quick-whitelist-form">
                 <input type="hidden" name="csrftoken" value="<?= htmlspecialchars($csrfToken) ?>">
                 <div class="form-group">
-                    <label for="whitelist_entry">Add email or domain to server-wide whitelist</label>
-                    <input type="text" id="whitelist_entry" name="whitelist_entry" placeholder="trusted@example.com or example.org">
-                    <p class="help">Adds one address or domain to the global whitelist. Applies to all domains on the server. Per-account lists are under Account Whitelists.</p>
+                    <label for="whitelist_entry"><?= spamtroll_h(spamtroll_t('dashboard.add_global_label')) ?></label>
+                    <input type="text" id="whitelist_entry" name="whitelist_entry" placeholder="<?= spamtroll_h(spamtroll_t('common.whitelist_placeholder')) ?>">
+                    <p class="help"><?= spamtroll_h(spamtroll_t('dashboard.add_global_help')) ?></p>
                 </div>
-                <button type="submit" class="btn btn-primary">Add to Whitelist</button>
+                <button type="submit" class="btn btn-primary"><?= spamtroll_h(spamtroll_t('dashboard.add_to_whitelist')) ?></button>
             </form>
         </div>
 
         <div class="card">
-            <h2>Hourly Activity (24h)</h2>
+            <h2><?= spamtroll_h(spamtroll_t('dashboard.hourly_activity')) ?></h2>
             <?php
             $byHour = $stats['by_hour'] ?? [];
             $maxHourly = 1;
@@ -975,10 +985,10 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
                     <div class="bar-group">
                         <div class="bar-stack">
                             <?php if ($blocked > 0): ?>
-                            <div class="bar-blocked" style="height: <?= (int)$blockedHeight ?>%" title="<?= htmlspecialchars($key, ENT_QUOTES) ?>: <?= (int)$blocked ?> blocked"></div>
+                            <div class="bar-blocked" style="height: <?= (int)$blockedHeight ?>%" title="<?= spamtroll_h(spamtroll_t('dashboard.chart_blocked_title', ['time' => $key, 'count' => (int)$blocked])) ?>"></div>
                             <?php endif; ?>
                             <?php if ($safe > 0): ?>
-                            <div class="bar-safe" style="height: <?= (int)$safeHeight ?>%" title="<?= htmlspecialchars($key, ENT_QUOTES) ?>: <?= (int)$safe ?> safe"></div>
+                            <div class="bar-safe" style="height: <?= (int)$safeHeight ?>%" title="<?= spamtroll_h(spamtroll_t('dashboard.chart_safe_title', ['time' => $key, 'count' => (int)$safe])) ?>"></div>
                             <?php endif; ?>
                         </div>
                     </div>
@@ -991,24 +1001,24 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
                 </div>
             </div>
             <div class="chart-legend">
-                <span class="legend-safe">Safe</span>
-                <span class="legend-blocked">Blocked</span>
+                <span class="legend-safe"><?= spamtroll_h(spamtroll_t('dashboard.legend_safe')) ?></span>
+                <span class="legend-blocked"><?= spamtroll_h(spamtroll_t('dashboard.legend_blocked')) ?></span>
             </div>
         </div>
 
         <div class="row">
             <div class="col-6">
                 <div class="card">
-                    <h2>Recent Activity</h2>
+                    <h2><?= spamtroll_h(spamtroll_t('dashboard.recent_activity')) ?></h2>
                     <table>
                         <thead>
                             <tr>
-                                <th>Time</th>
-                                <th>From</th>
-                                <th>To</th>
-                                <th>Subject</th>
-                                <th>Status</th>
-                                <th>Score</th>
+                                <th><?= spamtroll_h(spamtroll_t('dashboard.col_time')) ?></th>
+                                <th><?= spamtroll_h(spamtroll_t('dashboard.col_from')) ?></th>
+                                <th><?= spamtroll_h(spamtroll_t('dashboard.col_to')) ?></th>
+                                <th><?= spamtroll_h(spamtroll_t('dashboard.col_subject')) ?></th>
+                                <th><?= spamtroll_h(spamtroll_t('dashboard.col_status')) ?></th>
+                                <th><?= spamtroll_h(spamtroll_t('dashboard.col_score')) ?></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -1031,7 +1041,7 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
                             <?php endforeach; ?>
                             <?php if (empty($stats['last_entries'])): ?>
                             <tr>
-                                <td colspan="6" style="text-align: center; color: var(--gray-600);">No recent activity</td>
+                                <td colspan="6" style="text-align: center; color: var(--gray-600);"><?= spamtroll_h(spamtroll_t('dashboard.no_recent')) ?></td>
                             </tr>
                             <?php endif; ?>
                         </tbody>
@@ -1040,12 +1050,12 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
             </div>
             <div class="col-6">
                 <div class="card">
-                    <h2>Top Blocked Domains</h2>
+                    <h2><?= spamtroll_h(spamtroll_t('dashboard.top_blocked')) ?></h2>
                     <table>
                         <thead>
                             <tr>
-                                <th>Domain</th>
-                                <th>Count</th>
+                                <th><?= spamtroll_h(spamtroll_t('dashboard.col_domain')) ?></th>
+                                <th><?= spamtroll_h(spamtroll_t('dashboard.col_count')) ?></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -1057,7 +1067,7 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
                             <?php endforeach; ?>
                             <?php if (empty($stats['top_blocked_domains'])): ?>
                             <tr>
-                                <td colspan="2" style="text-align: center; color: var(--gray-600);">No blocked domains</td>
+                                <td colspan="2" style="text-align: center; color: var(--gray-600);"><?= spamtroll_h(spamtroll_t('dashboard.no_blocked_domains')) ?></td>
                             </tr>
                             <?php endif; ?>
                         </tbody>
@@ -1069,36 +1079,36 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
         <?php elseif ($action === 'settings'): ?>
         <!-- Settings -->
         <div class="card">
-            <h2>Configuration</h2>
+            <h2><?= spamtroll_h(spamtroll_t('settings.configuration')) ?></h2>
             <form method="post" action="?action=save">
                 <input type="hidden" name="csrftoken" value="<?= htmlspecialchars($csrfToken) ?>">
                 <div class="form-group">
                     <div class="checkbox-group">
                         <input type="checkbox" id="enabled" name="enabled" value="1" <?= $config['enabled'] ? 'checked' : '' ?>>
-                        <label for="enabled">Enable spam filtering</label>
+                        <label for="enabled"><?= spamtroll_h(spamtroll_t('settings.enable_filtering')) ?></label>
                     </div>
-                    <p class="help">When enabled, incoming emails will be checked against the Spamtroll API.</p>
+                    <p class="help"><?= spamtroll_h(spamtroll_t('settings.enable_help')) ?></p>
                 </div>
 
                 <div class="form-group">
-                    <label for="api_key">API Key</label>
-                    <input type="password" id="api_key" name="api_key" value="<?= htmlspecialchars($config['api_key']) ?>" placeholder="Enter your Spamtroll API key">
-                    <p class="help">Get your API key from <a href="https://spamtroll.io/dashboard" target="_blank">spamtroll.io/dashboard</a></p>
+                    <label for="api_key"><?= spamtroll_h(spamtroll_t('settings.api_key')) ?></label>
+                    <input type="password" id="api_key" name="api_key" value="<?= htmlspecialchars($config['api_key']) ?>" placeholder="<?= spamtroll_h(spamtroll_t('settings.api_key_placeholder')) ?>">
+                    <p class="help"><?= spamtroll_t('settings.api_key_help', ['link' => '<a href="https://spamtroll.io/dashboard" target="_blank">spamtroll.io/dashboard</a>']) ?></p>
                 </div>
 
                 <div class="row">
                     <div class="col-6">
                         <div class="form-group">
-                            <label for="whitelist">Global Whitelist</label>
+                            <label for="whitelist"><?= spamtroll_h(spamtroll_t('settings.global_whitelist')) ?></label>
                             <textarea id="whitelist" name="whitelist" rows="3" style="width: 100%; padding: 10px 12px; border: 1px solid var(--gray-300); border-radius: 6px; font-size: 14px; font-family: inherit; resize: vertical;"><?= htmlspecialchars($config['whitelist']) ?></textarea>
-                            <p class="help">Comma-separated emails or domains to always allow for the whole server (e.g. trusted@example.com, example.org). Per-account lists are under Account Whitelists.</p>
+                            <p class="help"><?= spamtroll_h(spamtroll_t('settings.whitelist_help')) ?></p>
                         </div>
                     </div>
                     <div class="col-6">
                         <div class="form-group">
-                            <label for="blacklist">Blacklist</label>
+                            <label for="blacklist"><?= spamtroll_h(spamtroll_t('settings.blacklist')) ?></label>
                             <textarea id="blacklist" name="blacklist" rows="3" style="width: 100%; padding: 10px 12px; border: 1px solid var(--gray-300); border-radius: 6px; font-size: 14px; font-family: inherit; resize: vertical;"><?= htmlspecialchars($config['blacklist']) ?></textarea>
-                            <p class="help">Comma-separated emails or domains to always block (e.g. spammer@evil.com, spam.org)</p>
+                            <p class="help"><?= spamtroll_h(spamtroll_t('settings.blacklist_help')) ?></p>
                         </div>
                     </div>
                 </div>
@@ -1108,39 +1118,39 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
                         <div class="form-group">
                             <div class="checkbox-group">
                                 <input type="checkbox" id="disable_rbl" name="disable_rbl" value="1" <?= $config['disable_rbl'] ? 'checked' : '' ?>>
-                                <label for="disable_rbl">Disable RBL checks</label>
+                                <label for="disable_rbl"><?= spamtroll_h(spamtroll_t('settings.disable_rbl')) ?></label>
                             </div>
-                            <p class="help">Skip the Spamtroll IP check stage, including RBL/DNSBL and StopForumSpam lookups. Use this if rspamd or Exim already checks the same lists.</p>
+                            <p class="help"><?= spamtroll_h(spamtroll_t('settings.disable_rbl_help')) ?></p>
                         </div>
                     </div>
                     <div class="col-6">
                         <div class="form-group">
                             <div class="checkbox-group">
                                 <input type="checkbox" id="disable_ai" name="disable_ai" value="1" <?= $config['disable_ai'] ? 'checked' : '' ?>>
-                                <label for="disable_ai">Disable AI check</label>
+                                <label for="disable_ai"><?= spamtroll_h(spamtroll_t('settings.disable_ai')) ?></label>
                             </div>
-                            <p class="help">Skip the optional AI analysis when the score is uncertain. All other checks still run.</p>
+                            <p class="help"><?= spamtroll_h(spamtroll_t('settings.disable_ai_help')) ?></p>
                         </div>
                     </div>
                 </div>
 
                 <div style="display: flex; gap: 12px;">
-                    <button type="submit" class="btn btn-primary">Save Configuration</button>
-                    <button type="submit" formaction="?action=test" class="btn btn-secondary">Test Connection</button>
+                    <button type="submit" class="btn btn-primary"><?= spamtroll_h(spamtroll_t('settings.save')) ?></button>
+                    <button type="submit" formaction="?action=test" class="btn btn-secondary"><?= spamtroll_h(spamtroll_t('settings.test_connection')) ?></button>
                 </div>
             </form>
         </div>
 
         <div class="card">
-            <h2>Test Email Content</h2>
+            <h2><?= spamtroll_h(spamtroll_t('settings.test_email')) ?></h2>
             <form method="post" action="?action=test_email">
                 <input type="hidden" name="csrftoken" value="<?= htmlspecialchars($csrfToken) ?>">
                 <div class="form-group">
-                    <label for="test_content">Email content to check</label>
-                    <textarea id="test_content" name="test_content" rows="4" style="width: 100%; padding: 10px 12px; border: 1px solid var(--gray-300); border-radius: 6px; font-size: 14px; font-family: inherit; resize: vertical;" placeholder="Paste email content here to test spam detection..."><?= htmlspecialchars($_POST['test_content'] ?? '') ?></textarea>
-                    <p class="help">Enter sample email content to test against the Spamtroll API. This will not affect any real emails.</p>
+                    <label for="test_content"><?= spamtroll_h(spamtroll_t('settings.test_content_label')) ?></label>
+                    <textarea id="test_content" name="test_content" rows="4" style="width: 100%; padding: 10px 12px; border: 1px solid var(--gray-300); border-radius: 6px; font-size: 14px; font-family: inherit; resize: vertical;" placeholder="<?= spamtroll_h(spamtroll_t('settings.test_content_placeholder')) ?>"><?= htmlspecialchars($_POST['test_content'] ?? '') ?></textarea>
+                    <p class="help"><?= spamtroll_h(spamtroll_t('settings.test_content_help')) ?></p>
                 </div>
-                <button type="submit" class="btn btn-secondary">Test Content</button>
+                <button type="submit" class="btn btn-secondary"><?= spamtroll_h(spamtroll_t('settings.test_content_button')) ?></button>
             </form>
         </div>
 
@@ -1163,76 +1173,76 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
         }
         ?>
         <div class="card">
-            <h2>System Information</h2>
+            <h2><?= spamtroll_h(spamtroll_t('settings.system_info')) ?></h2>
             <table>
                 <tr>
-                    <td><strong>Config File</strong></td>
+                    <td><strong><?= spamtroll_h(spamtroll_t('settings.config_file')) ?></strong></td>
                     <td><?= htmlspecialchars(SpamtrollConfig::getConfigFile()) ?></td>
                     <td>
                         <?php if (SpamtrollConfig::exists()): ?>
-                        <span class="status-badge status-enabled">EXISTS</span>
+                        <span class="status-badge status-enabled"><?= spamtroll_h(spamtroll_t('status.exists')) ?></span>
                         <span style="font-size: 12px; color: var(--gray-600); margin-left: 8px;"><?= fileInfo(SpamtrollConfig::getConfigFile()) ?></span>
                         <?php else: ?>
-                        <span class="status-badge status-disabled">MISSING</span>
+                        <span class="status-badge status-disabled"><?= spamtroll_h(spamtroll_t('status.missing')) ?></span>
                         <?php endif; ?>
                     </td>
                 </tr>
                 <tr>
-                    <td><strong>Log File</strong></td>
+                    <td><strong><?= spamtroll_h(spamtroll_t('settings.log_file')) ?></strong></td>
                     <td><?= htmlspecialchars(SpamtrollConfig::getLogFile()) ?></td>
                     <td>
                         <?php if (file_exists(SpamtrollConfig::getLogFile())): ?>
-                        <span class="status-badge status-enabled">EXISTS</span>
+                        <span class="status-badge status-enabled"><?= spamtroll_h(spamtroll_t('status.exists')) ?></span>
                         <span style="font-size: 12px; color: var(--gray-600); margin-left: 8px;"><?= fileInfo(SpamtrollConfig::getLogFile()) ?></span>
                         <?php else: ?>
-                        <span class="status-badge status-disabled">MISSING</span>
+                        <span class="status-badge status-disabled"><?= spamtroll_h(spamtroll_t('status.missing')) ?></span>
                         <?php endif; ?>
                     </td>
                 </tr>
                 <tr>
-                    <td><strong>Check Script</strong></td>
+                    <td><strong><?= spamtroll_h(spamtroll_t('settings.check_script')) ?></strong></td>
                     <td>/usr/local/bin/spamtroll-check</td>
                     <td>
                         <?php if (file_exists('/usr/local/bin/spamtroll-check')): ?>
-                        <span class="status-badge status-enabled">INSTALLED</span>
+                        <span class="status-badge status-enabled"><?= spamtroll_h(spamtroll_t('status.installed')) ?></span>
                         <span style="font-size: 12px; color: var(--gray-600); margin-left: 8px;"><?= fileInfo('/usr/local/bin/spamtroll-check') ?></span>
                         <?php else: ?>
-                        <span class="status-badge status-disabled">MISSING</span>
+                        <span class="status-badge status-disabled"><?= spamtroll_h(spamtroll_t('status.missing')) ?></span>
                         <?php endif; ?>
                     </td>
                 </tr>
                 <tr>
-                    <td><strong>Exim ACL</strong></td>
+                    <td><strong><?= spamtroll_h(spamtroll_t('settings.exim_acl')) ?></strong></td>
                     <td>/etc/exim.acl_check_message.pre.conf</td>
                     <td>
                         <?php if (file_exists('/etc/exim.acl_check_message.pre.conf')): ?>
-                        <span class="status-badge status-enabled">CONFIGURED</span>
+                        <span class="status-badge status-enabled"><?= spamtroll_h(spamtroll_t('status.configured')) ?></span>
                         <span style="font-size: 12px; color: var(--gray-600); margin-left: 8px;"><?= fileInfo('/etc/exim.acl_check_message.pre.conf') ?></span>
                         <?php else: ?>
-                        <span class="status-badge status-disabled">MISSING</span>
+                        <span class="status-badge status-disabled"><?= spamtroll_h(spamtroll_t('status.missing')) ?></span>
                         <?php endif; ?>
                     </td>
                 </tr>
                 <tr>
-                    <td><strong>Exim ACL (native verdict)</strong></td>
+                    <td><strong><?= spamtroll_h(spamtroll_t('settings.exim_acl_native')) ?></strong></td>
                     <td>/etc/exim.easy_spam_fighter/check_message.conf.custom.post</td>
                     <td>
                         <?php if (file_exists('/etc/exim.easy_spam_fighter/check_message.conf.custom.post')): ?>
-                        <span class="status-badge status-enabled">CONFIGURED</span>
+                        <span class="status-badge status-enabled"><?= spamtroll_h(spamtroll_t('status.configured')) ?></span>
                         <span style="font-size: 12px; color: var(--gray-600); margin-left: 8px;"><?= fileInfo('/etc/exim.easy_spam_fighter/check_message.conf.custom.post') ?></span>
                         <?php else: ?>
-                        <span class="status-badge status-disabled">MISSING</span>
+                        <span class="status-badge status-disabled"><?= spamtroll_h(spamtroll_t('status.missing')) ?></span>
                         <?php endif; ?>
                     </td>
                 </tr>
                 <?php if (!empty($apiUsage)): ?>
                 <tr>
-                    <td><strong>API Usage</strong></td>
+                    <td><strong><?= spamtroll_h(spamtroll_t('settings.api_usage')) ?></strong></td>
                     <td colspan="2">
                         <?php
                         $used = $apiUsage['used'] ?? $apiUsage['requests_used'] ?? '?';
                         $limit = $apiUsage['limit'] ?? $apiUsage['requests_limit'] ?? '?';
-                        echo htmlspecialchars("{$used} / {$limit} requests");
+                        echo spamtroll_h(spamtroll_t('settings.requests_used', ['used' => $used, 'limit' => $limit]));
                         ?>
                     </td>
                 </tr>
@@ -1243,20 +1253,18 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
         <?php elseif ($action === 'whitelists'): ?>
         <!-- Per-account whitelists -->
         <div class="card">
-            <h2>Account Whitelists</h2>
+            <h2><?= spamtroll_h(spamtroll_t('nav.whitelists')) ?></h2>
             <p class="help" style="margin-bottom: 16px; font-size: 13px;">
-                Each DirectAdmin account can have its own sender whitelist for mail delivered to domains owned by that account.
-                Resellers manage their own list and users created under them; users manage only their own list.
-                The server-wide global whitelist is managed on the Dashboard and Settings tabs.
+                <?= spamtroll_h(spamtroll_t('whitelists.description')) ?>
             </p>
             <table>
                 <thead>
                     <tr>
-                        <th>Account</th>
-                        <th>Type</th>
-                        <th>Creator</th>
-                        <th>Domains</th>
-                        <th>Whitelist</th>
+                        <th><?= spamtroll_h(spamtroll_t('whitelists.col_account')) ?></th>
+                        <th><?= spamtroll_h(spamtroll_t('whitelists.col_type')) ?></th>
+                        <th><?= spamtroll_h(spamtroll_t('whitelists.col_creator')) ?></th>
+                        <th><?= spamtroll_h(spamtroll_t('whitelists.col_domains')) ?></th>
+                        <th><?= spamtroll_h(spamtroll_t('whitelists.col_whitelist')) ?></th>
                         <th></th>
                     </tr>
                 </thead>
@@ -1264,14 +1272,17 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
                     <?php foreach ($accounts->all() as $info):
                         $accountName = $info['username'];
                         $accountList = $accountWhitelists->load($accountName);
+                        $accountTypeKey = in_array($info['type'], ['admin', 'reseller', 'user'], true)
+                            ? 'account_type.' . $info['type']
+                            : '';
                     ?>
                     <tr>
                         <td><strong><?= htmlspecialchars($accountName) ?></strong></td>
-                        <td><?= htmlspecialchars($info['type']) ?></td>
+                        <td><?= $accountTypeKey !== '' ? spamtroll_h(spamtroll_t($accountTypeKey)) : htmlspecialchars($info['type']) ?></td>
                         <td><?= htmlspecialchars($info['creator']) ?></td>
                         <td style="max-width: 280px; word-break: break-word;"><?= htmlspecialchars(implode(', ', $info['domains'])) ?></td>
-                        <td style="max-width: 280px; word-break: break-word;"><?= $accountList !== '' ? htmlspecialchars($accountList) : '<span style="color: var(--gray-600);">(empty)</span>' ?></td>
-                        <td><a href="?action=whitelists&amp;account=<?= rawurlencode($accountName) ?>">Edit</a></td>
+                        <td style="max-width: 280px; word-break: break-word;"><?= $accountList !== '' ? htmlspecialchars($accountList) : '<span style="color: var(--gray-600);">' . spamtroll_h(spamtroll_t('whitelists.empty')) . '</span>' ?></td>
+                        <td><a href="?action=whitelists&amp;account=<?= rawurlencode($accountName) ?>"><?= spamtroll_h(spamtroll_t('whitelists.edit')) ?></a></td>
                     </tr>
                     <?php endforeach; ?>
                 </tbody>
@@ -1281,33 +1292,37 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
         <?php if ($selectedWhitelistAccount !== ''):
             $selectedInfo = $accounts->get($selectedWhitelistAccount);
             $selectedList = $accountWhitelists->load($selectedWhitelistAccount);
+            $selectedType = (string)($selectedInfo['type'] ?? '');
+            $selectedTypeLabel = in_array($selectedType, ['admin', 'reseller', 'user'], true)
+                ? spamtroll_t('account_type.' . $selectedType)
+                : ucfirst($selectedType !== '' ? $selectedType : 'account');
         ?>
         <div class="card">
-            <h2>Whitelist for <?= htmlspecialchars($selectedWhitelistAccount) ?></h2>
+            <h2><?= spamtroll_h(spamtroll_t('whitelists.for_account', ['account' => $selectedWhitelistAccount])) ?></h2>
             <p class="help" style="margin-bottom: 16px; font-size: 13px;">
-                <?= htmlspecialchars(ucfirst($selectedInfo['type'] ?? 'account')) ?>
-                <?php if (!empty($selectedInfo['creator'])): ?> &middot; creator: <?= htmlspecialchars($selectedInfo['creator']) ?><?php endif; ?>
-                <?php if (!empty($selectedInfo['domains'])): ?> &middot; domains: <?= htmlspecialchars(implode(', ', $selectedInfo['domains'])) ?><?php endif; ?>
+                <?= spamtroll_h($selectedTypeLabel) ?>
+                <?php if (!empty($selectedInfo['creator'])): ?> &middot; <?= spamtroll_h(spamtroll_t('whitelists.creator_label', ['creator' => $selectedInfo['creator']])) ?><?php endif; ?>
+                <?php if (!empty($selectedInfo['domains'])): ?> &middot; <?= spamtroll_h(spamtroll_t('whitelists.domains_label', ['domains' => implode(', ', $selectedInfo['domains'])])) ?><?php endif; ?>
             </p>
             <form method="post" action="?action=account_whitelist_save">
                 <input type="hidden" name="account" value="<?= htmlspecialchars($selectedWhitelistAccount) ?>">
                 <div class="form-group">
-                    <label for="account-whitelist">Whitelisted emails or domains</label>
+                    <label for="account-whitelist"><?= spamtroll_h(spamtroll_t('whitelists.list_label')) ?></label>
                     <textarea id="account-whitelist" name="whitelist" rows="4" style="width: 100%; padding: 10px 12px; border: 1px solid var(--gray-300); border-radius: 6px; font-size: 14px; font-family: inherit; resize: vertical;" placeholder="trusted@example.com, example.org"><?= htmlspecialchars($selectedList) ?></textarea>
-                    <p class="help">Comma-separated emails or domains allowed for mail delivered to this account's domains.</p>
+                    <p class="help"><?= spamtroll_h(spamtroll_t('whitelists.list_help')) ?></p>
                 </div>
-                <button type="submit" class="btn btn-primary">Save Account Whitelist</button>
+                <button type="submit" class="btn btn-primary"><?= spamtroll_h(spamtroll_t('whitelists.save')) ?></button>
             </form>
         </div>
         <div class="card">
-            <h2>Quick Add for <?= htmlspecialchars($selectedWhitelistAccount) ?></h2>
+            <h2><?= spamtroll_h(spamtroll_t('whitelists.quick_add_for', ['account' => $selectedWhitelistAccount])) ?></h2>
             <form method="post" action="?action=account_whitelist_add" class="quick-whitelist-form">
                 <input type="hidden" name="account" value="<?= htmlspecialchars($selectedWhitelistAccount) ?>">
                 <div class="form-group">
-                    <label for="account-whitelist-entry">Add email or domain to this account's whitelist</label>
-                    <input type="text" id="account-whitelist-entry" name="whitelist_entry" placeholder="trusted@example.com or example.org">
+                    <label for="account-whitelist-entry"><?= spamtroll_h(spamtroll_t('whitelists.quick_add_label')) ?></label>
+                    <input type="text" id="account-whitelist-entry" name="whitelist_entry" placeholder="<?= spamtroll_h(spamtroll_t('common.whitelist_placeholder')) ?>">
                 </div>
-                <button type="submit" class="btn btn-primary">Add to Account Whitelist</button>
+                <button type="submit" class="btn btn-primary"><?= spamtroll_h(spamtroll_t('whitelists.quick_add_button')) ?></button>
             </form>
         </div>
         <?php endif; ?>
@@ -1315,20 +1330,20 @@ if ($action === 'export' && ($_GET['format'] ?? '') === 'csv') {
         <?php elseif ($action === 'logs'): ?>
         <!-- Logs -->
         <div class="card">
-            <h2>Recent Logs</h2>
+            <h2><?= spamtroll_h(spamtroll_t('logs.heading')) ?></h2>
             <div style="display: flex; gap: 12px; margin-bottom: 12px; align-items: center; flex-wrap: wrap;">
-                <input type="text" id="log-search" placeholder="Search logs..." style="flex: 1; min-width: 200px; padding: 8px 12px; border: 1px solid var(--gray-300); border-radius: 6px; font-size: 14px;">
+                <input type="text" id="log-search" placeholder="<?= spamtroll_h(spamtroll_t('logs.search_placeholder')) ?>" style="flex: 1; min-width: 200px; padding: 8px 12px; border: 1px solid var(--gray-300); border-radius: 6px; font-size: 14px;">
                 <select id="log-filter" style="padding: 8px 12px; border: 1px solid var(--gray-300); border-radius: 6px; font-size: 14px;">
-                    <option value="all">All</option>
-                    <option value="blocked">Blocked</option>
-                    <option value="safe">Safe</option>
-                    <option value="error">Error</option>
+                    <option value="all"><?= spamtroll_h(spamtroll_t('logs.filter_all')) ?></option>
+                    <option value="blocked"><?= spamtroll_h(spamtroll_t('logs.filter_blocked')) ?></option>
+                    <option value="safe"><?= spamtroll_h(spamtroll_t('logs.filter_safe')) ?></option>
+                    <option value="error"><?= spamtroll_h(spamtroll_t('logs.filter_error')) ?></option>
                 </select>
                 <label style="display: flex; align-items: center; gap: 4px; font-size: 14px; color: var(--gray-600); cursor: pointer;">
                     <input type="checkbox" id="log-autorefresh" <?= ($_GET['autorefresh'] ?? '') === '1' ? 'checked' : '' ?>>
-                    Auto-refresh (10s)
+                    <?= spamtroll_h(spamtroll_t('logs.auto_refresh')) ?>
                 </label>
-                <a href="?action=logs" class="btn btn-secondary" style="padding: 8px 12px;">Refresh</a>
+                <a href="?action=logs" class="btn btn-secondary" style="padding: 8px 12px;"><?= spamtroll_h(spamtroll_t('logs.refresh')) ?></a>
             </div>
             <div class="log-viewer" id="log-viewer">
 <?php
@@ -1344,7 +1359,7 @@ foreach ($logs as $line) {
     echo '<div class="' . $class . '">' . htmlspecialchars($line) . "</div>\n";
 }
 if (empty($logs)) {
-    echo '<div class="log-line">No log entries found.</div>';
+    echo '<div class="log-line">' . spamtroll_h(spamtroll_t('logs.empty')) . '</div>';
 }
 ?>
             </div>
@@ -1352,18 +1367,20 @@ if (empty($logs)) {
         <?php endif; ?>
 
         <div style="text-align: center; margin-top: 24px; color: var(--gray-600); font-size: 12px;">
-            Spamtroll Anti-Spam v<?= htmlspecialchars($pluginVersion) ?> &middot; <a href="https://spamtroll.io" target="_blank">spamtroll.io</a>
+            <?= spamtroll_h(spamtroll_t('common.brand')) ?> v<?= htmlspecialchars($pluginVersion) ?> &middot; <a href="https://spamtroll.io" target="_blank">spamtroll.io</a>
         </div>
     </div>
 <script>
 (function() {
+    var disableConfirmText = <?= json_encode(spamtroll_t('js.disable_confirm'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    var processingText = <?= json_encode(spamtroll_t('js.processing'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     // Loading states on form submit
     document.querySelectorAll('form').forEach(function(form) {
         form.addEventListener('submit', function(e) {
             // Disable confirmation for disabling filtering
             var enabledCheckbox = form.querySelector('#enabled');
             if (enabledCheckbox && !enabledCheckbox.checked && form.action.indexOf('action=save') !== -1) {
-                if (!confirm('Are you sure you want to disable spam filtering? All incoming emails will be accepted without checking.')) {
+                if (!confirm(disableConfirmText)) {
                     e.preventDefault();
                     return;
                 }
@@ -1373,7 +1390,7 @@ if (empty($logs)) {
             buttons.forEach(function(btn) {
                 btn.disabled = true;
                 btn.dataset.originalText = btn.textContent;
-                btn.textContent = 'Processing...';
+                btn.textContent = processingText;
             });
 
             // Re-enable after 10s timeout (safety net)

@@ -323,7 +323,7 @@ class SpamtrollWhitelists
                 'success' => false,
                 'already' => false,
                 'message' => '',
-                'error' => 'Please enter an email address or domain.',
+                'error' => spamtroll_t('err.enter_email_or_domain'),
             ];
         }
         if (strpos($entry, ',') !== false) {
@@ -331,7 +331,7 @@ class SpamtrollWhitelists
                 'success' => false,
                 'already' => false,
                 'message' => '',
-                'error' => 'Add one email address or domain at a time.',
+                'error' => spamtroll_t('err.one_at_a_time'),
             ];
         }
         if (!SpamtrollConfig::validateList($entry)) {
@@ -339,7 +339,7 @@ class SpamtrollWhitelists
                 'success' => false,
                 'already' => false,
                 'message' => '',
-                'error' => 'Invalid email or domain format.',
+                'error' => spamtroll_t('err.invalid_email_or_domain'),
             ];
         }
 
@@ -354,7 +354,7 @@ class SpamtrollWhitelists
                 return [
                     'success' => true,
                     'already' => true,
-                    'message' => $entry . ' is already in the whitelist.',
+                    'message' => spamtroll_t('msg.already_in_whitelist', ['entry' => $entry]),
                 ];
             }
         }
@@ -364,13 +364,13 @@ class SpamtrollWhitelists
                 'success' => false,
                 'already' => false,
                 'message' => '',
-                'error' => 'Failed to save whitelist. Check data directory permissions.',
+                'error' => spamtroll_t('err.save_whitelist_data_permissions'),
             ];
         }
         return [
             'success' => true,
             'already' => false,
-            'message' => 'Added ' . $entry . ' to the whitelist for ' . $username . '.',
+            'message' => spamtroll_t('msg.added_to_account_whitelist', ['entry' => $entry, 'account' => $username]),
         ];
     }
 }
