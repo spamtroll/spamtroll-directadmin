@@ -36,6 +36,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- The admin panel's test-email scan no longer sends the administrator's `REMOTE_ADDR` (or `127.0.0.1` behind DirectAdmin's CGI wrapper) as `ip_address` of the sample content. The field is omitted; the API makes it optional and the panel UI only reads status and score.
+
 ## [1.2.1] - 2026-12-01
 
 - Refer to the [Spamtroll limits and quotas FAQ](https://spamtroll.io/faq#limits) for current scan allowances and reset times.

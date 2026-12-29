@@ -167,6 +167,9 @@ jobs:
       - name: Error-shape assertions
         run: php tests/api-error-shapes.php
 
+      - name: Panel test payload assertions
+        run: php tests/api-panel-payload.php
+
       - name: Config whitelist assertions
         run: php tests/config-whitelist.php
 
