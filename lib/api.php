@@ -69,15 +69,33 @@ class SpamtrollAPI
      */
     public function checkSpam(string $content, string $source = 'email'): array
     {
+        return $this->request('POST', '/scan/check', $this->buildCheckPayload($content, $source));
+    }
+
+    /**
+     * Build the request body for a panel test scan
+     *
+     * A panel test has no author: it is sample text typed by the
+     * administrator, not a visitor's message. REMOTE_ADDR here is the
+     * admin's browser address (or 127.0.0.1 behind DirectAdmin's CGI
+     * wrapper), so sending it as ip_address attributed the admin's address
+     * to the sample content. The API makes ip_address optional and falls
+     * back to the request address; the panel UI reads only status and score.
+     *
+     * @param string $content Sample content to check
+     * @param string $source Source type (email, forum, etc.)
+     * @return array Request payload
+     */
+    private function buildCheckPayload(string $content, string $source): array
+    {
         $payload = [
             'content' => $content,
             'source' => $source,
-            'ip_address' => getenv('REMOTE_ADDR') ?: '127.0.0.1',
         ];
         if ($this->disabledChecks !== []) {
             $payload['disabled_checks'] = $this->disabledChecks;
         }
-        return $this->request('POST', '/scan/check', $payload);
+        return $payload;
     }
 
     /**
