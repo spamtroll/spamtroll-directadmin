@@ -79,8 +79,9 @@ class SpamtrollAPI
      * administrator, not a visitor's message. REMOTE_ADDR here is the
      * admin's browser address (or 127.0.0.1 behind DirectAdmin's CGI
      * wrapper), so sending it as ip_address attributed the admin's address
-     * to the sample content. The API makes ip_address optional and falls
-     * back to the request address; the panel UI reads only status and score.
+     * to the sample content. The API makes ip_address optional (older
+     * backends substitute the request address, newer ones skip the IP
+     * checks); the panel UI reads only status and score.
      *
      * @param string $content Sample content to check
      * @param string $source Source type (email, forum, etc.)
