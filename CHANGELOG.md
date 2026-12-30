@@ -5,6 +5,11 @@ All notable changes to the DirectAdmin Plugin will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.1] - 2026-12-30
+
+### Fixed
+- The admin panel's test-email scan no longer sends the administrator's `REMOTE_ADDR` (or `127.0.0.1` behind DirectAdmin's CGI wrapper) as `ip_address` of the sample content. The field is omitted; the API makes it optional and the panel UI only reads status and score.
+
 ## [1.3.0] - 2026-12-18
 
 ### Added
@@ -33,11 +38,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Fix horizontal scrolling in the two-column admin panel layout. The container uses the full available width, flex columns can shrink, cards can scroll wide tables internally, and narrow screens stack cleanly.
 - Remove the separate Spamtroll admin menu section from the Evolution skin. The plugin now appears as a single entry in the standard Plugins menu.
-
-## [Unreleased]
-
-### Fixed
-- The admin panel's test-email scan no longer sends the administrator's `REMOTE_ADDR` (or `127.0.0.1` behind DirectAdmin's CGI wrapper) as `ip_address` of the sample content. The field is omitted; the API makes it optional and the panel UI only reads status and score.
 
 ## [1.2.1] - 2026-12-01
 
